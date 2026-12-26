@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- 이 화면은 우리 서버하고만 통신할 수 있습니다. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; manifest-src 'self'; connect-src https://dywuixdcpvvqeftsqtzl.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#5E3494">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="보일러">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>보일러</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<noscript>자바스크립트를 켜 주세요.</noscript>
+
+<!-- 로그인 -->
+<main id="login" class="page" hidden>
+  <form id="loginForm" class="card login">
+    <h1>보일러 <small class="version"></small></h1>
+    <p class="sub">귀뚜라미 앱 계정으로 로그인해 주세요.</p>
+    <label>아이디<input id="userId" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="100" required></label>
+    <label>비밀번호<input id="password" type="password" autocomplete="current-password" maxlength="100" required></label>
+    <p id="loginMessage" class="error" role="alert"></p>
+    <button id="loginButton" class="button main">로그인</button>
+  </form>
+</main>
+
+<!-- 첫 화면 -->
+<main id="home" class="page" hidden>
+  <header>
+    <div class="grow">
+      <h1>보일러 <span class="version"></span></h1>
+      <div id="online" class="online">확인 중</div>
+    </div>
+    <button id="logout" class="plain" aria-label="로그아웃"><i data-icon="logout"></i></button>
+    <button id="power" class="button small"><i data-icon="power"></i><span>전원</span></button>
+  </header>
+
+  <section class="card weather">
+    <i id="weatherIcon" data-icon="cloudy"></i>
+    <b id="weatherTemp">--</b>
+    <div class="grow"><span id="weatherName">날씨 확인 중</span><small id="weatherPlace">MET Norway</small></div>
+    <div class="right"><span id="weatherRange"></span><small id="weatherDetail"></small></div>
+  </section>
+
+  <section class="card">
+    <div class="title"><b>운전 모드</b><span id="modeHint" class="hint">확인 중</span><span id="operation" class="badge" hidden><i></i><span></span></span></div>
+    <div class="group" id="modes">
+      <button data-mode="room"><i data-icon="room"></i>실내난방</button>
+      <button data-mode="ondol"><i data-icon="ondol"></i>온돌</button>
+      <button data-mode="away"><i data-icon="away"></i>외출</button>
+    </div>
+  </section>
+
+  <section class="card temp">
+    <div class="title"><b>온도 설정</b><span id="message" class="hint" role="status"></span></div>
+    <div class="group tabs" id="tabs">
+      <button data-tab="heat"><span><i data-icon="room"></i><span>난방</span></span><b>--</b></button>
+      <button data-tab="hot"><span><i data-icon="hot"></i><span>온수</span></span><b>--</b></button>
+      <button data-tab="heating"><span><i data-icon="heating"></i><span>난방수</span></span><b>--</b></button>
+    </div>
+    <div class="control">
+      <div class="side"><button id="minus" class="round" aria-label="온도 내리기"><i data-icon="minus"></i></button><small>현재 실내</small><span><i data-icon="home" class="green"></i><b id="roomNow">--</b></span></div>
+      <div class="dial"><svg id="dial" viewBox="0 0 160 160" aria-hidden="true"></svg><div><span id="dialValue">--</span><small id="dialTitle">설정</small></div></div>
+      <div class="side"><button id="plus" class="round" aria-label="온도 올리기"><i data-icon="plus"></i></button><small>현재 난방수</small><span><i data-icon="water" class="orange"></i><b id="heatingNow">--</b></span></div>
+    </div>
+  </section>
+
+  <section class="card schedule">
+    <div class="title"><i id="scheduleIcon" data-icon="schedule"></i><b id="scheduleTitle" class="grow">예약 확인 중</b><span id="scheduleBadge" class="badge" hidden></span></div>
+    <div id="progress" class="progress" hidden><span></span><progress max="1" value="0"></progress><span></span><b class="orange"></b></div>
+    <b id="note" class="note" hidden></b>
+    <div id="steps"></div>
+    <dl id="rows"></dl>
+  </section>
+
+  <div class="actions">
+    <button id="start" class="button white"><i data-icon="start"></i><span>즉시 시작<br>온돌 50℃ · 20분 작동/50분 멈춤</span></button>
+    <button id="stop" class="button red"><i data-icon="stop"></i><span>즉시 정지<br>예약 취소 · 15℃</span></button>
+  </div>
+  <!-- 평소에는 조회, 온도를 바꾸면 취소/확인 -->
+  <div class="actions" id="menu"><button id="refresh" class="button"><i data-icon="refresh"></i>조회</button></div>
+  <div class="actions" id="confirm" hidden><button id="cancel" class="button"><i data-icon="close"></i>취소</button><button id="send" class="button main"><i data-icon="check"></i>확인</button></div>
+</main>
+
+<dialog id="ask"><form method="dialog"><h2></h2><p></p><div class="actions"><button class="button" value="no">취소</button><button class="button main" value="yes"></button></div></form></dialog>
+</body>
+</html>
