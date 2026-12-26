@@ -1,8 +1,8 @@
 // 로그인과 첫 화면
-import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.2.0";
-import { AWAY, OFF, ONDOL, ROOM, clock, getCard, getLastRun, getOperation, getToday, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.2.0";
-import { logRow, openData, openLog } from "./records.js?v=1.2.0";
-import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.2.0";
+import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.2.1";
+import { AWAY, OFF, ONDOL, ROOM, clock, getCard, getLastRun, getOperation, getToday, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.2.1";
+import { logRow, openData, openLog } from "./records.js?v=1.2.1";
+import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.2.1";
 
 const REFRESH = 60_000; // 화면이 보일 때 1분마다 조회
 
@@ -179,7 +179,7 @@ $("stop").onclick = async () => {
     command({ action: "stopAll" }, "정지 중... (10초쯤 걸립니다)");
 };
 
-$("refresh").onclick = () => refresh();
+$("refresh").onclick = $("refreshTop").onclick = () => refresh();
 $("logout").onclick = $("navLogout").onclick = async () => {
   if (!await ask("로그아웃", "이 기기에서 로그아웃할까요? 예약은 계속 실행됩니다.", "로그아웃")) return;
   request({ action: "logout", token: getToken() }).catch(() => {});
@@ -212,7 +212,7 @@ function show() {
   const s = data?.state;
   $("menu").hidden = !!pending && !busy;
   $("confirm").hidden = !pending || busy;
-  for (const id of ["refresh", "start", "stop"]) $(id).disabled = busy;
+  for (const id of ["refresh", "refreshTop", "start", "stop"]) $(id).disabled = busy;
   $("power").disabled = busy || !s?.online;
 
   if (s) {
@@ -299,7 +299,7 @@ function showSchedule() {
   $("operation").hidden = !s;
   $("steps").replaceChildren();
   $("rows").replaceChildren();
-  $("recentList").replaceChildren(...(data?.logs ?? []).slice(0, 20).map((l) => logRow(l, shortTime(toKorea(l.at)))));
+  $("recentList").replaceChildren(...(data?.logs ?? []).slice(0, 20).map((l) => logRow({ ...l, message: l.message.replace(/^전송 실패, 1분 뒤 다시 시도합니다\..*$/s, "전송 실패 · 1분 뒤 재시도") }, shortTime(toKorea(l.at)))));
   if (!s) {
     if (data) $("scheduleTitle").textContent = "예약 서버 확인 불가";
     $("scheduleBadge").hidden = $("progress").hidden = $("note").hidden = true;
