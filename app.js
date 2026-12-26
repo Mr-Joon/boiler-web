@@ -1,9 +1,9 @@
 // 로그인과 첫 화면
-import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.3.0";
-import { AWAY, OFF, ONDOL, ROOM, clock, getCard, getLastRun, getOperation, getTotals, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.3.0";
-import { logRow, openData, openLog } from "./records.js?v=1.3.0";
-import { hasChart, showTemps } from "./temps.js?v=1.3.0";
-import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.3.0";
+import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.3.1";
+import { AWAY, OFF, ONDOL, ROOM, clock, getCard, getLastRun, getOperation, getTotals, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.3.1";
+import { logRow, openData, openLog } from "./records.js?v=1.3.1";
+import { hasChart, showTemps } from "./temps.js?v=1.3.1";
+import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.3.1";
 
 const REFRESH = 60_000; // 화면이 보일 때 1분마다 조회
 
@@ -229,7 +229,10 @@ function show() {
     $("power").classList.toggle("white", off);
     $("modeHint").textContent = off ? "보일러가 꺼져 있습니다" : isHeating() || s.mode === AWAY ? "누르면 확인 후 바뀝니다" : `현재 ${MODE_NAMES[s.mode] ?? "알 수 없음"}`;
     $("roomNow").textContent = temp(s.roomNow);
-    $("heatingNow").textContent = temp(s.heatingNow);
+    // 난방수가 아주 차가우면(약 10℃ 미만) 귀뚜라미가 0을 보냅니다. 직전 온도도 낮았을 때만 차가운 것으로 보고, 아니면 잠시 잘못 읽은 것으로 봅니다.
+    const cold = s.heatingZero && data.lastWater != null && data.lastWater <= 15;
+    $("heatingNow").textContent = cold ? "10℃ 미만" : temp(s.heatingNow);
+    $("heatingNow").className = cold ? "cold" : "";
     if (!busy && !pending && lockReason() && !$("message").classList.contains("ok") && !$("message").classList.contains("error")) say(lockReason(), "changed");
   }
   for (const button of $("modes").children) {
