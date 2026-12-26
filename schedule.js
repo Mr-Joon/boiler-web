@@ -1,9 +1,9 @@
 // 예약 화면: 즐겨찾기 목록 → 즐겨찾기 편집 → 단계 편집. 저장을 눌러야 서버에 적용됩니다.
-import { $, ask, button, choose, close, el, icon, open, send, stepRow, temp, toggle } from "./core.js?v=1.3.2";
+import { $, ask, button, choose, close, el, icon, open, send, stepRow, temp, toggle } from "./core.js?v=1.4.0";
 import {
-  DAY_NAMES, MAX_NAME, MAX_STEPS, afterText, checkFavorite, checkSchedule, conflictsOf, daysText, describe, favoriteDays, fillName, fullRepeatText, getHandovers, isRepeat,
-  lengthText, minuteText, setEnd, shortTime, stepRuns, stepTimeText, summaryText, toKorea,
-} from "./logic.js?v=1.3.2";
+  DAY_NAMES, MAX_NAME, MAX_STEPS, afterText, checkFavorite, checkSchedule, conflictsOf, dayExpect, daysText, describe, favoriteDays, fillName, fullRepeatText, getHandovers, isRepeat,
+  lengthText, minuteText, setEnd, shortTime, stepMinutes, stepRuns, stepTimeText, summaryText, toKorea, weekExpect,
+} from "./logic.js?v=1.4.0";
 
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 const byStart = (steps) => [...steps].sort((a, b) => a.start - b.start);
@@ -26,6 +26,11 @@ function timeline(steps) {
   for (const at of [25, 50, 75]) { const line = el("hr"); line.style.left = `${at}%`; bar.append(line); }
   return bar;
 }
+
+const countText = (b) => isRepeat(b) ? `${lengthText(stepMinutes(b))} (${stepRuns(b).length}번)` : lengthText(stepMinutes(b));
+/** 예상 가동 시간 한 줄 */
+const expectLine = (name, minutes) => el("div", { className: "line expectline" }, el("span", { className: "grow", textContent: name }), el("b", { className: "orange", textContent: lengthText(minutes) }));
+const dayLine = (steps) => { const { name, minutes } = dayExpect(steps); return expectLine(name, minutes); };
 
 // ==================== 즐겨찾기 목록 ====================
 let saved = null;    // 서버에 저장된 내용 (다른 기기에서 바뀌었는지 비교)
@@ -158,7 +163,8 @@ function favoriteCard(f) {
   return el("section", { className: "card favorite" + (f.enabled ? " on" : "") },
     el("div", { className: "title" }, el("b", { className: "grow", textContent: `${f.name}  (${favoriteDays(f)})` }),
       toggle(f.enabled, `${f.name} 켜기`, (on) => { if (on) turnOn(f); else { f.enabled = false; mark(); } }, busy)),
-    el("ol", {}, ...byStart(f.steps).map((b) => el("li", { textContent: `${stepTimeText(b)}  ${summaryText(b)} · ${fullRepeatText(b)}` }))),
+    dayLine(f.steps),
+    el("ol", {}, ...byStart(f.steps).map((b) => el("li", {}, el("div", {}, el("span", { textContent: `${stepTimeText(b)}  ${summaryText(b)} · ${fullRepeatText(b)}` }), el("b", { textContent: countText(b) }))))),
     el("div", { className: "actions" }, button("편집", "edit", () => editFavorite(f), "", busy), button("복사", "copy", () => copyFavorite(f), "", busy || schedule.favorites.length >= 20)));
 }
 
@@ -170,6 +176,7 @@ function show() {
   const handovers = getHandovers(schedule);
   list.append(
     el("section", { className: "card line" }, el("b", { className: "grow", textContent: "예약 사용" }), toggle(schedule.enabled, "예약 사용", (on) => { schedule.enabled = on; mark(); }, busy)),
+    el("section", { className: "card" }, expectLine("일주일 예상 (켜 둔 예약)", weekExpect(schedule))),
     ...(schedule.quick ? [el("p", { className: "small orange", textContent: "즉시 시작 중입니다. 즐겨찾기는 즉시 정지한 뒤 다시 켜야 작동합니다." })] : []),
     ...(schedule.favorites.length ? schedule.favorites.map(favoriteCard) : [el("p", { className: "small", textContent: "저장된 예약이 없습니다." })]),
     button("새 예약", "plus", addFavorite, "", busy || schedule.favorites.length >= 20),
@@ -212,13 +219,14 @@ function openFavorite(favorite, isNew, done) {
     $("favoriteBody").replaceChildren(
       timeline(steps),
       el("div", { className: "hours" }, ...["0시", "6시", "12시", "18시", "24시"].map((text) => el("small", { textContent: text }))),
+      dayLine(steps),
       el("p", { className: "small", textContent: "단계를 누르면 고칠 수 있습니다." }),
       ...steps.map((b, i) => el("button", { type: "button", className: `stepcard ${b.mode}`, onclick: () => edit(b) },
-        el("b", { textContent: `${i + 1}. ${stepTimeText(b)} (${daysText(b.days)})` }), el("span", { textContent: `${summaryText(b)} · ${fullRepeatText(b)}` }), el("small", { textContent: afterText(favorite, b) }))),
+        el("b", { textContent: `${i + 1}. ${stepTimeText(b)} (${daysText(b.days)})` }), el("span", { textContent: `${summaryText(b)} · ${fullRepeatText(b)} · ${countText(b)}` }), el("small", { textContent: afterText(favorite, b) }))),
       button("단계", "plus", add, "", favorite.steps.length >= MAX_STEPS),
       el("p", { className: "small", textContent: "끝나는 시각과 다음 단계의 시작 시각을 같게 하면 멈춤 없이 바로 이어집니다." }));
   };
-  const edit = (b) => openStep(structuredClone(b), false, (result) => {
+  const edit = (b) => openStep(structuredClone(b), false, favorite.steps.filter((x) => x !== b), (result) => {
     favorite.steps.splice(favorite.steps.indexOf(b), 1, ...(result ? [result] : []));
     draw();
   });
@@ -230,7 +238,7 @@ function openFavorite(favorite, isNew, done) {
       step.start = last.end % 1440;
       step.end = step.start + 60;
     }
-    openStep(step, true, (result) => { favorite.steps.push(result); draw(); });
+    openStep(step, true, favorite.steps, (result) => { favorite.steps.push(result); draw(); });
   };
   draw();
 }
@@ -246,8 +254,9 @@ const picker = (values, value, label, onpick) => {
 const timePicker = (label, minute, onpick) => el("div", { className: "time" }, el("small", { textContent: label }),
   picker(HOURS, minute - minute % 60, `${label} 시`, (h) => onpick(h + minute % 60)), ":", picker(MINUTES, minute % 60, `${label} 분`, (m) => onpick(minute - minute % 60 + m)));
 
-function openStep(b, isNew, done) {
-  const before = JSON.stringify(b);
+/** others: 같은 즐겨찾기의 다른 단계. 하루 예상을 함께 계산합니다. */
+function openStep(b, isNew, others, done) {
+  const before = JSON.stringify(b), past = dayExpect(isNew ? others : [...others, structuredClone(b)]).minutes;
   open({
     id: "step",
     canLeave: async () => JSON.stringify(b) === before || await ask("편집 취소", "고친 내용을 버리고 나갈까요?", "버리기", "계속 편집") === "yes",
@@ -267,7 +276,13 @@ function openStep(b, isNew, done) {
 
   const draw = () => {
     const runs = stepRuns(b), repeat = isRepeat(b), [min, max] = RANGE[b.mode];
-    $("stepLength").textContent = `${runs.length}번, 총 ${lengthText(runs.reduce((sum, [s, e]) => sum + e - s, 0))}`;
+    // 저장하기 전에 가동 시간이 얼마나 달라지는지 바로 보여 줍니다.
+    const day = dayExpect([...others, b]), diff = day.minutes - past;
+    $("stepExpect").replaceChildren(
+      el("span", {}, "이 단계 ", el("b", { textContent: `${runs.length}번 · ${lengthText(stepMinutes(b))}` })),
+      el("span", {}, `${day.name} `, el("b", { className: "orange", textContent: lengthText(day.minutes) })),
+      el("small", { textContent: `${isNew ? "추가하기" : "바꾸기"} 전 ${lengthText(past)}` }),
+      el("small", { className: diff > 0 ? "error" : diff < 0 ? "green" : "", textContent: diff ? `${diff > 0 ? "+" : "−"}${lengthText(Math.abs(diff))}` : "변화 없음" }));
     $("stepMessage").textContent = runs.length && runs[0][1] - runs[0][0] < 15 ? "너무 짧은 가동은 효율이 낮습니다. 15분 이상을 권합니다." : "";
     const when = [timeline([b]),
       el("div", { className: "line" }, el("small", { className: "grow", textContent: "시작하는 요일" }),

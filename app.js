@@ -1,9 +1,9 @@
 // 로그인과 첫 화면
-import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.3.2";
-import { AWAY, OFF, ONDOL, ROOM, clock, getCard, getLastRun, getOperation, getTotals, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.3.2";
-import { logRow, openData, openLog } from "./records.js?v=1.3.2";
-import { hasChart, showTemps } from "./temps.js?v=1.3.2";
-import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.3.2";
+import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.4.0";
+import { AWAY, OFF, ONDOL, ROOM, clock, getCard, getLastRun, getOperation, getRemaining, getTotals, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.4.0";
+import { logRow, openData, openLog } from "./records.js?v=1.4.0";
+import { hasChart, showTemps } from "./temps.js?v=1.4.0";
+import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.4.0";
 
 const REFRESH = 60_000; // 화면이 보일 때 1분마다 조회
 
@@ -205,7 +205,7 @@ $("openLog").onclick = $("recent").onclick = go(openLog);
 $("openData").onclick = openRuns("week");
 // 예약 카드 안에서 가동 시간은 데이터, 마지막 작동은 기록을 엽니다. 예약 화면이 함께 열리지 않게 합니다.
 const inCard = (open) => (e) => { e.stopPropagation(); open(); };
-$("totals").onclick = (e) => inCard(openRuns(e.target.closest("span") === $("totals").lastElementChild ? "month" : "week"))(e);
+$("totals").onclick = (e) => inCard(openRuns(e.target.closest("[data-period]")?.dataset.period ?? "week"))(e);
 whenScheduleClosed(() => refresh(true));
 whenLoggedOut(openLogin);
 
@@ -312,7 +312,16 @@ function showSchedule() {
   $("rows").replaceChildren();
   const totals = data && getTotals(data.days, data.logs, now);
   $("totals").hidden = !totals;
-  if (totals) [totals.today, totals.week.minutes, totals.month.minutes].forEach((minutes, i) => { $("totals").children[i].lastElementChild.textContent = lengthText(minutes); });
+  if (totals) {
+    $("todayRun").textContent = lengthText(totals.today);
+    $("weekRun").textContent = lengthText(totals.week.minutes);
+    $("monthRun").textContent = lengthText(totals.month.minutes);
+    // 오늘 예상 = 이미 가동한 시간 + 자정까지 남은 예약
+    const expect = s && totals.today + getRemaining(s, now, data.state.mode);
+    $("todayExpect").hidden = $("todayBar").hidden = !s;
+    $("todayExpect").lastElementChild.textContent = lengthText(expect ?? 0);
+    $("todayBar").firstElementChild.style.width = `${expect ? totals.today / expect * 100 : 0}%`;
+  }
   $("recentList").replaceChildren(...(data?.logs ?? []).slice(0, 20).map((l) => logRow({ ...l, message: l.message.replace(/^전송 실패, 1분 뒤 다시 시도합니다\..*$/s, "전송 실패 · 1분 뒤 재시도") }, shortTime(toKorea(l.at)))));
   if (!s) {
     if (data) $("scheduleTitle").textContent = "예약 서버 확인 불가";

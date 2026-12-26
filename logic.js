@@ -210,6 +210,44 @@ export function getTotals(days, logs, now) {
   };
 }
 
+// ---------- 예상 가동 시간 ----------
+/** 단계 하나가 시작해서 끝날 때까지 가동하는 시간(분) */
+export const stepMinutes = (b) => stepRuns(b).reduce((sum, [start, end]) => sum + end - start, 0);
+
+/** 하루에 가동하는 시간(분). 요일마다 다르면 평균이고 name이 "하루 평균"입니다. */
+export function dayExpect(steps) {
+  const days = [0, 1, 2, 3, 4, 5, 6].map((d) => steps.filter((b) => b.days.includes(d))).filter((list) => list.length)
+    .map((list) => list.reduce((sum, b) => sum + stepMinutes(b), 0));
+  return { minutes: days.length ? Math.round(days.reduce((a, b) => a + b) / days.length) : 0, name: new Set(days).size > 1 ? "하루 평균" : "하루 예상" };
+}
+
+/** 켜 둔 예약이 일주일 동안 가동하는 시간(분). 다음 날 예약으로 일찍 바뀌는 시간은 뺍니다. */
+export function weekExpect(s) {
+  let sum = 0;
+  for (let day = 0; day < 7; day++) {
+    const cut = cutOf(s, day);
+    for (const step of enabled(s).flatMap((f) => f.steps).filter((b) => b.days.includes(day)))
+      for (const [start, end] of stepRuns(step)) sum += Math.max(0, Math.min(end, cut) - start);
+  }
+  return sum;
+}
+
+/** 지금부터 오늘 자정까지 남은 가동 시간(분). 보일러가 꺼짐이나 외출이면 예약이 건너뛰므로 0입니다. */
+export function getRemaining(s, now, mode) {
+  if (mode === OFF || mode === AWAY) return 0;
+  const midnight = dayOf(now) + DAY, q = quickOf(s, now), runs = [];
+  let from = now;
+  if (q) {
+    const until = Math.min(q.until ?? Infinity, midnight);
+    if (!isRepeat(q)) runs.push([now, until]);
+    else for (let at = cycleOf(q, now).running ? cycleOf(q, now).from : cycleOf(q, now).to; at < until; at += (q.run + q.pause) * MIN) runs.push([at, Math.min(at + q.run * MIN, until)]);
+    from = until; // 즉시 시작이 끝난 뒤에는 예약대로
+  }
+  let sum = runs.reduce((total, [start, end]) => total + end - Math.max(start, now), 0);
+  if (isActive(s)) for (const r of allRuns(s, now)) sum += Math.max(0, Math.min(r.end, midnight) - Math.max(r.start, from));
+  return Math.round(sum / MIN);
+}
+
 /** 노르웨이 기상청의 날씨 기호를 이름과 아이콘으로 바꿉니다. */
 export function weatherLook(symbol) {
   const kind = symbol.split("_")[0], night = symbol.endsWith("_night");
