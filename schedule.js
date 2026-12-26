@@ -1,0 +1,313 @@
+// 예약 화면: 즐겨찾기 목록 → 즐겨찾기 편집 → 단계 편집. 저장을 눌러야 서버에 적용됩니다.
+import { $, ask, button, choose, close, el, icon, open, send, stepRow, temp, toggle } from "./core.js?v=1.1.0";
+import {
+  DAY_NAMES, MAX_NAME, MAX_STEPS, afterText, checkFavorite, checkSchedule, conflictsOf, daysText, describe, favoriteDays, fillName, fullRepeatText, getHandovers, isRepeat,
+  lengthText, minuteText, setEnd, shortTime, stepRuns, stepTimeText, summaryText, toKorea,
+} from "./logic.js?v=1.1.0";
+
+const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+const byStart = (steps) => [...steps].sort((a, b) => a.start - b.start);
+const RANGE = { room: [10, 30], ondol: [45, 65], heating: [45, 65], stop: [10, 25] };
+const newStep = (stopTemp) => ({ days: [0, 1, 2, 3, 4, 5, 6], start: 360, end: 1320, mode: "ondol", temp: 50, heatingTemp: null, run: 20, pause: 60, every: false, waitFirst: false, stopTemp });
+
+/** 하루 24시간의 가동 시간. 자정을 넘긴 부분은 왼쪽에 이어서 그립니다. */
+function timeline(steps) {
+  const bar = el("div", { className: "timeline", ariaHidden: "true" });
+  const fill = (from, to, mode) => {
+    const part = el("span", { className: mode });
+    part.style.left = `${from / 14.4}%`;
+    part.style.width = `${(to - from) / 14.4}%`;
+    bar.append(part);
+  };
+  for (const step of steps) for (const [start, end] of stepRuns(step)) {
+    if (start < 1440) fill(start, Math.min(end, 1440), step.mode);
+    if (end > 1440) fill(Math.max(start - 1440, 0), end - 1440, step.mode);
+  }
+  for (const at of [25, 50, 75]) { const line = el("hr"); line.style.left = `${at}%`; bar.append(line); }
+  return bar;
+}
+
+// ==================== 즐겨찾기 목록 ====================
+let saved = null;    // 서버에 저장된 내용 (다른 기기에서 바뀌었는지 비교)
+let schedule = null; // 고치는 중인 내용
+let changed = false, busy = false;
+
+export function openSchedule() {
+  saved = schedule = null;
+  changed = false;
+  open({
+    id: "schedule",
+    canLeave: async () => !busy && (!changed || await ask("예약", "저장하지 않은 변경이 있습니다. 버리고 나갈까요?", "버리기", "계속 편집") === "yes"),
+    closed: () => { changed = false; onClosed(); },
+  });
+  say("");
+  show();
+  load();
+}
+let onClosed = () => {};
+export const whenScheduleClosed = (action) => { onClosed = action; };
+
+function say(text, kind = "") {
+  $("scheduleMessage").textContent = text;
+  $("scheduleMessage").className = "message " + kind;
+}
+
+async function work(before, body, after) {
+  if (busy) return;
+  busy = true;
+  say(before);
+  show();
+  try {
+    saved = await send(body);
+    schedule = structuredClone(saved);
+    changed = false;
+    say(after(), "ok");
+  } catch (e) {
+    say(e.message, "error");
+    $("scheduleReload").hidden = e.code !== "changed" && !!schedule;
+  } finally {
+    busy = false;
+    show();
+  }
+}
+// 예약은 첫 화면 내용에 함께 들어 있습니다.
+async function load() {
+  $("scheduleReload").hidden = true;
+  if (busy) return;
+  busy = true;
+  say("불러오는 중...");
+  show();
+  try {
+    const home = await send({ action: "home" });
+    if (!home.schedule) throw new Error("예약 서버에 연결하지 못했습니다.");
+    saved = home.schedule;
+    schedule = structuredClone(saved);
+    changed = false;
+    say("");
+  } catch (e) {
+    say(e.message, "error");
+    $("scheduleReload").hidden = false;
+  } finally {
+    busy = false;
+    show();
+  }
+}
+$("scheduleReload").onclick = async () => {
+  if (!changed || await ask("다시 불러오기", "여기서 고친 내용은 사라집니다. 다시 불러올까요?", "다시 불러오기") === "yes") load();
+};
+
+$("scheduleSave").onclick = async () => {
+  const problem = checkSchedule(schedule);
+  if (problem) return say(problem, "error");
+  if (!schedule.enabled && schedule.favorites.some((f) => f.enabled)) {
+    const answer = await ask("예약 사용이 꺼져 있습니다", "지금 켜고 저장할까요? 꺼 두면 켜 둔 즐겨찾기도 실행되지 않습니다.", "켜고 저장", "끈 채로 저장");
+    if (!answer) return;
+    schedule.enabled = answer === "yes";
+  }
+  const { enabled, stopTemp, favorites } = schedule;
+  $("scheduleReload").hidden = true;
+  await work("저장 중...", { action: "save", enabled, stopTemp, favorites, before: { enabled: saved.enabled, stopTemp: saved.stopTemp, favorites: saved.favorites } },
+    () => schedule.enabled ? `저장했습니다. ${describe(schedule, toKorea(Date.now()))}` : "저장했습니다. 예약은 꺼져 있습니다.");
+};
+
+function mark() {
+  changed = true;
+  say("저장을 눌러야 적용됩니다.", "changed");
+  show();
+}
+
+/** 즐겨찾기를 켭니다. 시간이 겹치는 것이 있으면 어느 것을 쓸지 묻습니다. */
+async function turnOn(favorite) {
+  const conflicts = conflictsOf(schedule, favorite);
+  if (conflicts.length) {
+    const names = conflicts.map((f) => f.name).join(", ");
+    if (await ask("시간이 겹칩니다", `${names}와(과) 시간이 겹칩니다. 끄고 ${favorite.name}을(를) 켤까요?`, "바꿔 켜기") !== "yes") return show();
+    for (const f of conflicts) f.enabled = false;
+  }
+  favorite.enabled = true;
+  mark();
+}
+
+function addFavorite() {
+  openFavorite({ name: "", enabled: false, steps: [newStep(schedule.stopTemp)] }, true, (result) => {
+    schedule.favorites.push(result);
+    mark();
+    turnOn(result);
+  });
+}
+function editFavorite(favorite) {
+  openFavorite(structuredClone(favorite), false, (result) => {
+    const index = schedule.favorites.indexOf(favorite);
+    if (result) {
+      result.enabled = false; // 고친 시간이 다른 즐겨찾기와 겹치는지 다시 확인하고 켭니다.
+      schedule.favorites[index] = result;
+    } else schedule.favorites.splice(index, 1);
+    mark();
+    if (result && favorite.enabled) turnOn(result);
+  });
+}
+function copyFavorite(favorite) {
+  const copy = structuredClone(favorite);
+  copy.enabled = false; // 원본과 시간이 겹치므로 꺼 둡니다.
+  copy.name = `${favorite.name.slice(0, MAX_NAME - 3)} 복사`;
+  schedule.favorites.splice(schedule.favorites.indexOf(favorite) + 1, 0, copy);
+  mark();
+}
+
+function favoriteCard(f) {
+  return el("section", { className: "card favorite" + (f.enabled ? " on" : "") },
+    el("div", { className: "title" }, el("b", { className: "grow", textContent: `${f.name}  (${favoriteDays(f)})` }),
+      toggle(f.enabled, `${f.name} 켜기`, (on) => { if (on) turnOn(f); else { f.enabled = false; mark(); } }, busy)),
+    el("ol", {}, ...byStart(f.steps).map((b) => el("li", { textContent: `${stepTimeText(b)}  ${summaryText(b)} · ${fullRepeatText(b)}` }))),
+    el("div", { className: "actions" }, button("편집", "edit", () => editFavorite(f), "", busy), button("복사", "copy", () => copyFavorite(f), "", busy || schedule.favorites.length >= 20)));
+}
+
+function show() {
+  $("scheduleSave").disabled = busy || !changed;
+  const list = $("scheduleBody");
+  list.replaceChildren();
+  if (!schedule) return;
+  const handovers = getHandovers(schedule);
+  list.append(
+    el("section", { className: "card line" }, el("b", { className: "grow", textContent: "예약 사용" }), toggle(schedule.enabled, "예약 사용", (on) => { schedule.enabled = on; mark(); }, busy)),
+    ...(schedule.quick ? [el("p", { className: "small orange", textContent: "즉시 시작 중입니다. 즐겨찾기는 즉시 정지한 뒤 다시 켜야 작동합니다." })] : []),
+    ...(schedule.favorites.length ? schedule.favorites.map(favoriteCard) : [el("p", { className: "small", textContent: "저장된 예약이 없습니다." })]),
+    button("새 예약", "plus", addFavorite, "", busy || schedule.favorites.length >= 20),
+    ...(handovers.length ? [el("p", { className: "small green lines", textContent: `자동 전환\n${handovers.join("\n")}` })] : []),
+    stepRow("새 단계의 기본 멈춤 온도", temp(schedule.stopTemp), (step) => {
+      const value = clamp(schedule.stopTemp + step, ...RANGE.stop);
+      if (busy || value === schedule.stopTemp) return;
+      schedule.stopTemp = value;
+      mark();
+    }),
+    el("p", { className: "small", textContent: "멈춤은 전원을 끄지 않고 실내난방을 정한 온도로 한 번 낮추는 것입니다. 현재 실내보다 높게 정하면 멈춤 때도 난방이 돕니다. 밤을 넘긴 예약은 다음 날 첫 예약이 시작되면 자동으로 바뀝니다. 다른 단계가 10분 안에 시작하면 멈추지 않고 이어 갑니다. 보일러가 꺼짐이나 외출이면 건너뜁니다." }),
+    el("section", { className: "card small" }, el("b", { textContent: "최근 예약 기록" }),
+      ...schedule.logs.slice(0, 6).map((l) => el("p", { className: l.ok ? "" : "error", textContent: `${shortTime(toKorea(l.at))} ${l.ok ? "" : "[실패] "}${l.message}` }))));
+}
+
+// ==================== 즐겨찾기 편집 ====================
+function openFavorite(favorite, isNew, done) {
+  const before = JSON.stringify(favorite);
+  const message = $("favoriteMessage");
+  open({
+    id: "favorite",
+    canLeave: async () => JSON.stringify({ ...favorite, name: $("favoriteName").value }) === before || await ask("편집 취소", "고친 내용을 버리고 나갈까요?", "버리기", "계속 편집") === "yes",
+    closed: (result) => result && done(result.favorite),
+  });
+  $("favoriteName").value = favorite.name;
+  $("favoriteRemove").disabled = isNew;
+  $("favoriteRemove").onclick = async () => {
+    if (await ask("즐겨찾기 삭제", `${favorite.name}을(를) 삭제할까요? 저장을 눌러야 서버에서도 지워집니다.`, "삭제") === "yes") close({ favorite: null });
+  };
+  $("favoriteCancel").onclick = () => close();
+  $("favoriteApply").onclick = () => {
+    favorite.name = $("favoriteName").value;
+    fillName(favorite);
+    message.textContent = checkFavorite(favorite);
+    if (!message.textContent) close({ favorite });
+  };
+  const draw = () => {
+    message.textContent = checkFavorite(favorite);
+    const steps = byStart(favorite.steps);
+    $("favoriteBody").replaceChildren(
+      timeline(steps),
+      el("div", { className: "hours" }, ...["0시", "6시", "12시", "18시", "24시"].map((text) => el("small", { textContent: text }))),
+      el("p", { className: "small", textContent: "단계를 누르면 고칠 수 있습니다." }),
+      ...steps.map((b, i) => el("button", { type: "button", className: `stepcard ${b.mode}`, onclick: () => edit(b) },
+        el("b", { textContent: `${i + 1}. ${stepTimeText(b)} (${daysText(b.days)})` }), el("span", { textContent: `${summaryText(b)} · ${fullRepeatText(b)}` }), el("small", { textContent: afterText(favorite, b) }))),
+      button("단계", "plus", add, "", favorite.steps.length >= MAX_STEPS),
+      el("p", { className: "small", textContent: "끝나는 시각과 다음 단계의 시작 시각을 같게 하면 멈춤 없이 바로 이어집니다." }));
+  };
+  const edit = (b) => openStep(structuredClone(b), false, (result) => {
+    favorite.steps.splice(favorite.steps.indexOf(b), 1, ...(result ? [result] : []));
+    draw();
+  });
+  const add = () => {
+    // 마지막 단계가 끝나는 시각부터 1시간을 제안합니다.
+    const last = byStart(favorite.steps).at(-1), step = last ? structuredClone(last) : newStep(schedule.stopTemp);
+    if (last) {
+      if (last.end >= 1440) step.days = last.days.map((d) => (d + 1) % 7); // 다음 날로 넘어감
+      step.start = last.end % 1440;
+      step.end = step.start + 60;
+    }
+    openStep(step, true, (result) => { favorite.steps.push(result); draw(); });
+  };
+  draw();
+}
+
+// ==================== 단계 편집 ====================
+const HOURS = Array.from({ length: 24 }, (_, h) => h * 60), MINUTES = Array.from({ length: 12 }, (_, m) => m * 5);
+const picker = (values, value, label, onpick) => {
+  const node = el("select", { ariaLabel: label }, ...values.map((v) => el("option", { value: v, textContent: String(values === HOURS ? v / 60 : v).padStart(2, "0") })));
+  node.value = value;
+  node.onchange = () => onpick(+node.value);
+  return node;
+};
+const timePicker = (label, minute, onpick) => el("div", { className: "time" }, el("small", { textContent: label }),
+  picker(HOURS, minute - minute % 60, `${label} 시`, (h) => onpick(h + minute % 60)), ":", picker(MINUTES, minute % 60, `${label} 분`, (m) => onpick(minute - minute % 60 + m)));
+
+function openStep(b, isNew, done) {
+  const before = JSON.stringify(b);
+  open({
+    id: "step",
+    canLeave: async () => JSON.stringify(b) === before || await ask("편집 취소", "고친 내용을 버리고 나갈까요?", "버리기", "계속 편집") === "yes",
+    closed: (result) => result && done(result.step),
+  });
+  $("stepRemove").disabled = isNew;
+  $("stepRemove").onclick = () => close({ step: null });
+  $("stepCancel").onclick = () => close();
+  $("stepApply").onclick = () => {
+    const problem = checkFavorite({ steps: [b] }) || (stepRuns(b).length ? "" : "이 시간 안에는 한 번도 작동하지 않습니다.");
+    $("stepMessage").textContent = problem;
+    if (!problem) close({ step: b });
+  };
+  const set = (values) => { Object.assign(b, values); draw(); };
+  const setDays = (days) => set({ days });
+  const setRepeat = (run, pause, every) => set({ run, pause, every, waitFirst: run ? b.waitFirst : false });
+
+  const draw = () => {
+    const runs = stepRuns(b), repeat = isRepeat(b), [min, max] = RANGE[b.mode];
+    $("stepLength").textContent = `${runs.length}번, 총 ${lengthText(runs.reduce((sum, [s, e]) => sum + e - s, 0))}`;
+    $("stepMessage").textContent = runs.length && runs[0][1] - runs[0][0] < 15 ? "너무 짧은 가동은 효율이 낮습니다. 15분 이상을 권합니다." : "";
+    const parts = [
+      timeline([b]),
+      el("div", { className: "line" }, el("small", { className: "grow", textContent: "시작하는 요일" }),
+        ...[["매일", [0, 1, 2, 3, 4, 5, 6]], ["평일", [1, 2, 3, 4, 5]], ["주말", [0, 6]]].map(([text, days]) => button(text, null, () => setDays(days), "small"))),
+      el("div", { className: "days" }, ...DAY_NAMES.map((name, d) => {
+        const on = b.days.includes(d), node = el("button", { type: "button", className: on ? "on" : "", textContent: name, onclick: () => setDays(on ? b.days.filter((x) => x !== d) : [...b.days, d].sort()) });
+        node.setAttribute("aria-pressed", on);
+        return node;
+      })),
+      el("div", { className: "line times" },
+        timePicker("시작", b.start, (start) => { const end = b.end % 1440; b.start = start; setEnd(b, end); draw(); }), // 끝 시각은 그대로 두고 당일인지 다음 날인지만 다시 정합니다.
+        timePicker("끝", b.end % 1440, (end) => { setEnd(b, end); draw(); })),
+      el("b", { className: "center orange", textContent: stepTimeText(b) }),
+      el("small", { textContent: "모드" }),
+      choose([["room", "실내난방", "room"], ["ondol", "온돌", "ondol"]], b.mode, (mode) => mode !== b.mode && set({ mode, temp: mode === "ondol" ? 50 : 22, heatingTemp: null })),
+      stepRow(b.mode === "ondol" ? "온돌 온도" : "실내 온도", temp(b.temp), (step) => set({ temp: clamp(b.temp + step, min, max) })),
+    ];
+    if (b.mode === "room") {
+      parts.push(el("div", { className: "line" }, el("span", { className: "grow", textContent: "난방수 온도도 바꾸기" }), toggle(b.heatingTemp != null, "난방수 온도도 바꾸기", (on) => set({ heatingTemp: on ? 50 : null }))));
+      if (b.heatingTemp != null) parts.push(stepRow("난방수 온도", temp(b.heatingTemp), (step) => set({ heatingTemp: clamp(b.heatingTemp + step, ...RANGE.heating) })));
+    }
+    const way = !repeat ? "always" : b.every ? "every" : "repeat";
+    parts.push(el("small", { textContent: "작동 방식" }), choose([["always", "계속"], ["repeat", "작동/멈춤"], ["every", "몇 시간마다"]], way, (key) => {
+      if (key === way) return;
+      if (key === "always") setRepeat(null, null, false);
+      else setRepeat(20, key === "every" ? 160 : 60, key === "every"); // 3시간마다 20분 / 20분 작동 1시간 멈춤
+    }));
+    if (repeat) {
+      const interval = b.run + b.pause;
+      parts.push(
+        // "몇 시간마다"는 간격을 30분씩, "작동/멈춤"은 멈춤을 5분씩 바꿉니다.
+        stepRow(b.every ? "간격" : "멈춤 시간", b.every ? lengthText(interval) + "마다" : lengthText(b.pause), (step) => set({ pause: clamp(b.pause + step * (b.every ? 30 : 5), 5, b.every ? 720 - b.run : 720) })),
+        // "몇 시간마다"에서는 작동 시간을 바꿔도 간격이 그대로이도록 멈춤을 맞춥니다.
+        stepRow("작동 시간", lengthText(b.run), (step) => { const run = clamp(b.run + step * 5, 5, b.every ? interval - 5 : 720); set({ run, pause: b.every ? interval - run : b.pause }); }),
+        choose([[false, "바로 작동"], [true, "멈춤부터"]], !!b.waitFirst, (waitFirst) => set({ waitFirst })),
+        el("p", { className: "small", textContent: `작동 시각: ${runs.slice(0, 8).map(([s]) => minuteText(s % 1440)).join(", ")}${runs.length > 8 ? " …" : ""}` }));
+    }
+    parts.push(stepRow("멈춤 때 실내난방 온도", temp(b.stopTemp ?? 15), (step) => set({ stopTemp: clamp((b.stopTemp ?? 15) + step, ...RANGE.stop) })));
+    $("stepBody").replaceChildren(...parts);
+  };
+  draw();
+}

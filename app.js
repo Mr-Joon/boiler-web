@@ -1,15 +1,11 @@
-import { AWAY, OFF, ONDOL, ROOM, clock, getCard, getLastRun, getOperation, getToday, leftText, lengthText, toKorea, weatherLook } from "./logic.js";
+// 로그인과 첫 화면
+import { $, VERSION, ask as askBox, current, getToken, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.1.0";
+import { AWAY, OFF, ONDOL, ROOM, clock, getCard, getLastRun, getOperation, getToday, leftText, lengthText, toKorea, weatherLook } from "./logic.js?v=1.1.0";
+import { openData, openLog } from "./records.js?v=1.1.0";
+import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.1.0";
 
-const VERSION = "웹 v1.0.0";
-const SERVER = "https://dywuixdcpvvqeftsqtzl.supabase.co/functions/v1/boiler-web";
 const REFRESH = 60_000; // 화면이 보일 때 1분마다 조회
-const TOKEN = "boiler-token";
 
-const ICONS = {
-  room: 0xF156D, ondol: 0xF1AAF, away: 0xF158C, power: 0xF0425, hot: 0xF09A1, heating: 0xF0438, home: 0xF0F55, water: 0xF1A86, start: 0xF040D, stop: 0xF0667,
-  schedule: 0xF16E1, refresh: 0xF0450, minus: 0xF0374, plus: 0xF0415, check: 0xF012C, close: 0xF0156, logout: 0xF0343, next: 0xF0142, hand: 0xF0741,
-  sunny: 0xF0599, night: 0xF0594, partly: 0xF0595, partlyNight: 0xF0F31, cloudy: 0xF0590, fog: 0xF0591, rain: 0xF0597, snow: 0xF0598, sleet: 0xF067F, thunder: 0xF067E, none: 0xF0164,
-};
 // 온도를 정할 수 있는 항목. 서버도 같은 범위로 다시 검사합니다.
 const ITEMS = {
   room: { name: "실내 온도", min: 10, max: 30, color: "#FFB27A" }, ondol: { name: "온돌 온도", min: 45, max: 65, color: "#FFD27A" },
@@ -17,47 +13,22 @@ const ITEMS = {
 };
 const MODE_NAMES = { [OFF]: "꺼짐", [ROOM]: "실내난방", [ONDOL]: "온돌", [AWAY]: "외출", "0105": "목욕", "0107": "24시간 예약", "0108": "반복 예약", "0114": "온수전용" };
 
-const $ = (id) => document.getElementById(id);
-const icon = (name) => String.fromCodePoint(ICONS[name] ?? ICONS.none);
-const temp = (v) => v == null ? "--" : `${v}℃`;
 const round = (v) => Math.round(v) + 0; // "-0℃"로 보이지 않게 합니다.
 
 let data = null;     // 서버에서 받은 첫 화면 내용
 let tab = "heat";    // 다이얼로 조절하는 항목: heat, hot, heating
 let pending = null;  // 확인을 기다리는 온도
-let busy = false, asking = false;
-
-// ---------- 저장 (쿠키 차단 등으로 저장할 수 없으면 이번 화면에서만 유지) ----------
-let memoryToken = null;
-function getToken() { try { return localStorage.getItem(TOKEN) ?? memoryToken; } catch { return memoryToken; } }
-function setToken(value) {
-  memoryToken = value;
-  try { value ? localStorage.setItem(TOKEN, value) : localStorage.removeItem(TOKEN); } catch { /* 저장할 수 없는 브라우저 */ }
-}
+let busy = false;
 
 // ---------- 서버 통신 ----------
-class LoginError extends Error {}
-async function request(body) {
-  let res, json;
-  try {
-    res = await fetch(SERVER, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(90_000), credentials: "omit" });
-    json = await res.json();
-  } catch (e) {
-    throw new Error(e.name === "TimeoutError" ? "서버 응답이 너무 늦습니다." : "서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.");
-  }
-  if (res.ok) return json;
-  throw json.code === "login" ? new LoginError(json.error) : new Error(json.error ?? "서버 오류입니다.");
-}
-
 /** 통신을 한 번에 하나씩만 실행하고 오류를 화면에 표시합니다. */
 async function run(work) {
   if (busy) return;
   busy = true;
   show();
   try {
-    await work((body) => request({ ...body, token: getToken() }));
+    await work();
   } catch (e) {
-    if (e instanceof LoginError) return openLogin(e.message);
     say(e.message, "error");
   } finally {
     pending = null;
@@ -66,7 +37,7 @@ async function run(work) {
   }
 }
 
-const refresh = (keepMessage = false) => run(async (send) => {
+const refresh = (keepMessage = false) => run(async () => {
   if (!keepMessage && !data) say("조회 중...");
   data = await send({ action: "home" });
   if (!keepMessage) say("");
@@ -75,7 +46,7 @@ const refresh = (keepMessage = false) => run(async (send) => {
 /** 명령을 보내고 결과를 표시한 뒤, 기록과 예약까지 새로 읽습니다. */
 async function command(body, before) {
   let done = "";
-  await run(async (send) => {
+  await run(async () => {
     say(before);
     const result = await send(body);
     data = { ...data, ...result };
@@ -94,14 +65,13 @@ async function hash(password) {
 function openLogin(message = "") {
   setToken(null);
   data = pending = null;
-  $("home").hidden = true;
-  $("login").hidden = false;
+  if ($("ask").open) $("ask").close("");
+  startAt("login");
   $("loginMessage").textContent = message;
 }
 
 function openHome() {
-  $("login").hidden = true;
-  $("home").hidden = false;
+  startAt("home");
   show();
   refresh();
 }
@@ -124,18 +94,10 @@ $("loginForm").addEventListener("submit", async (e) => {
   }
 });
 
-// ---------- 확인 창 ----------
-function ask(title, text, accept) {
-  if (busy || asking) return Promise.resolve(false);
+async function ask(title, text, accept) {
+  if (busy) return false;
   cancel();
-  asking = true;
-  const box = $("ask"), yes = box.querySelector(".main");
-  box.querySelector("h2").textContent = title;
-  box.querySelector("p").textContent = text;
-  yes.textContent = accept;
-  box.returnValue = "no";
-  box.showModal();
-  return new Promise((resolve) => box.addEventListener("close", () => { asking = false; resolve(box.returnValue === "yes"); }, { once: true }));
+  return await askBox(title, text, accept) === "yes";
 }
 
 // ---------- 온도 ----------
@@ -213,7 +175,7 @@ $("start").onclick = async () => {
 };
 
 $("stop").onclick = async () => {
-  if (await ask("모두 정지할까요?", "즉시 시작과 모든 예약을 취소하고 실내난방 15℃로 바꿉니다. 가족 모두에게 적용됩니다.\n\n즐겨찾기 내용은 지워지지 않으며, 안드로이드 앱의 예약 화면에서 다시 켤 수 있습니다.", "모두 정지"))
+  if (await ask("모두 정지할까요?", "즉시 시작과 모든 예약을 취소하고 실내난방 15℃로 바꿉니다. 가족 모두에게 적용됩니다.\n\n즐겨찾기 내용은 지워지지 않으며, 예약 화면에서 다시 켤 수 있습니다.", "모두 정지"))
     command({ action: "stopAll" }, "정지 중... (10초쯤 걸립니다)");
 };
 
@@ -223,6 +185,14 @@ $("logout").onclick = async () => {
   request({ action: "logout", token: getToken() }).catch(() => {});
   openLogin();
 };
+
+// ---------- 다른 화면 ----------
+const go = (openPage) => () => { if (!busy) { cancel(); openPage(); } };
+$("openSchedule").onclick = $("scheduleCard").onclick = go(openSchedule);
+$("openLog").onclick = go(openLog);
+$("openData").onclick = go(openData);
+whenScheduleClosed(() => refresh(true));
+whenLoggedOut(openLogin);
 
 // ---------- 화면 표시 ----------
 function say(text, kind = "") {
@@ -234,7 +204,7 @@ function show() {
   const s = data?.state;
   $("menu").hidden = !!pending && !busy;
   $("confirm").hidden = !pending || busy;
-  for (const id of ["refresh", "start", "stop"]) $(id).disabled = busy;
+  for (const id of ["refresh", "start", "stop", "openSchedule", "openLog", "openData"]) $(id).disabled = busy;
   $("power").disabled = busy || !s?.online;
 
   if (s) {
@@ -366,7 +336,7 @@ function showSchedule() {
 }
 
 // ---------- 시작 ----------
-const autoRefresh = () => { if (!document.hidden && !$("home").hidden && !pending && !asking) refresh(); };
+const autoRefresh = () => { if (!document.hidden && current() === "home" && !pending && !isAsking()) refresh(); };
 setInterval(autoRefresh, REFRESH);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { if (!busy) cancel(); } // 확인하지 않고 벗어나면 변경을 취소합니다.
@@ -375,6 +345,7 @@ document.addEventListener("visibilitychange", () => {
 
 for (const node of document.querySelectorAll("[data-icon]")) node.textContent = icon(node.dataset.icon);
 for (const node of document.querySelectorAll(".version")) node.textContent = VERSION;
+for (const node of document.querySelectorAll("[data-back]")) node.onclick = () => history.back();
 say("");
 if (window.top !== window.self) document.body.replaceChildren(); // 다른 사이트 안에 숨겨서 누르게 하는 것을 막습니다.
 else if (getToken()) openHome();

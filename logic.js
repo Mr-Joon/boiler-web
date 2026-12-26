@@ -2,7 +2,7 @@
 // 시각은 모두 "한국 시각의 밀리초"로 다룹니다. (휴대폰의 시간대와 관계없이 같은 결과)
 const MIN = 60_000, DAY = 1440 * MIN;
 const SHORT_STOP = 10; // 다른 단계가 이 시간(분) 안에 시작하면 서버가 멈추지 않고 이어 갑니다.
-const DAY_NAMES = ["일", "월", "화", "수", "목", "금", "토"];
+export const DAY_NAMES = ["일", "월", "화", "수", "목", "금", "토"];
 export const OFF = "0101", ROOM = "0102", ONDOL = "0104", AWAY = "0106";
 
 export const toKorea = (time) => (typeof time === "number" ? time : Date.parse(time)) + 9 * 60 * MIN;
@@ -11,7 +11,7 @@ const weekday = (t) => (Math.floor(t / DAY) + 4) % 7;
 const minuteOf = (t) => Math.floor((t - dayOf(t)) / MIN);
 const two = (n) => String(n).padStart(2, "0");
 export const clock = (t) => `${two(Math.floor(minuteOf(t) / 60))}:${two(minuteOf(t) % 60)}`;
-const minuteText = (m) => `${two(Math.floor(m / 60))}:${two(m % 60)}`;
+export const minuteText = (m) => `${two(Math.floor(m / 60))}:${two(m % 60)}`;
 export const lengthText = (m) => m < 60 ? `${m}분` : m % 60 === 0 ? `${m / 60}시간` : `${Math.floor(m / 60)}시간 ${m % 60}분`;
 
 function dayText(t, now) {
@@ -21,13 +21,14 @@ function dayText(t, now) {
 }
 
 // ---------- 단계 ----------
-const isRepeat = (b) => b.run > 0 && b.pause > 0;
+export const isRepeat = (b) => b.run > 0 && b.pause > 0;
 const shortText = (b) => `${b.mode === "ondol" ? "온돌" : "실내"} ${b.temp}℃`;
 const repeatText = (b) => !isRepeat(b) ? "계속 가동"
   : b.every ? `${lengthText(b.run + b.pause)}마다 ${lengthText(b.run)}` : `${lengthText(b.run)} 가동 / ${lengthText(b.pause)} 멈춤`;
-const timeText = (start, end) => `${minuteText(start)} – ${end > 1440 ? "다음 날 " + minuteText(end - 1440) : minuteText(end)}`;
+export const timeText = (start, end) => `${minuteText(start)} – ${end > 1440 ? "다음 날 " + minuteText(end - 1440) : minuteText(end)}`;
 
-function stepRuns(b) {
+/** 실제로 가동하는 시간대 목록 [시작, 끝] */
+export function stepRuns(b) {
   if (!isRepeat(b)) return [[b.start, b.end]];
   const runs = [], wait = !b.waitFirst ? 0 : b.every ? b.run + b.pause : b.pause;
   for (let at = b.start + wait; at < b.end; at += b.run + b.pause) runs.push([at, Math.min(at + b.run, b.end)]);
@@ -195,3 +196,88 @@ export function weatherLook(symbol) {
   if (kind.includes("rain")) return { name: strength + "비", icon: "rain" };
   return { name: kind === "cloudy" ? "흐림" : "", icon: "cloudy" };
 }
+
+// ---------- 예약 편집 ----------
+export const MAX_NAME = 20, MAX_STEPS = 20;
+const sorted = (steps) => [...steps].sort((a, b) => a.start - b.start);
+export const summaryText = (b) => b.mode === "ondol" ? `온돌 ${b.temp}℃` : b.heatingTemp != null ? `실내 ${b.temp}℃ · 난방수 ${b.heatingTemp}℃` : `실내 ${b.temp}℃`;
+export const fullRepeatText = (b) => repeatText(b) + (isRepeat(b) && b.waitFirst ? " · 멈춤부터" : "");
+export const stepTimeText = (b) => timeText(b.start, b.end);
+const weekText = (minute) => `${DAY_NAMES[Math.floor(minute / 1440)]}요일 ${minuteText(minute % 1440)}`;
+
+export function daysText(days) {
+  const set = new Set(days), is = (...list) => set.size === list.length && list.every((d) => set.has(d));
+  if (set.size === 7) return "매일";
+  if (is(1, 2, 3, 4, 5)) return "평일";
+  if (is(0, 6)) return "주말";
+  return [1, 2, 3, 4, 5, 6, 0].filter((d) => set.has(d)).map((d) => DAY_NAMES[d]).join("·");
+}
+export const favoriteDays = (f) => daysText(f.steps.flatMap((b) => b.days));
+
+/** 이름을 비워 두면 "토 14:25 예약"처럼 붙입니다. */
+export function fillName(f) {
+  f.name = f.name.trim();
+  if (!f.name && f.steps.length) f.name = `${favoriteDays(f)} ${minuteText(sorted(f.steps)[0].start)} 예약`;
+  f.name = f.name.slice(0, MAX_NAME);
+}
+
+/** 단계가 끝난 뒤에 일어날 일 */
+export function afterText(f, step) {
+  const stop = `멈춤 실내 ${step.stopTemp ?? 15}℃`, last = stepRuns(step).at(-1);
+  if (!last || last[1] < step.end) return stop;
+  const joined = step.days.every((d) => f.steps.some((n) => stepRuns(n)[0]?.[0] === step.end % 1440 && n.days.includes((d + Math.floor(step.end / 1440)) % 7)));
+  return !joined ? stop : isRepeat(step) ? stop + " · 끝나면 다음 단계로" : "다음 단계로 바로 이어짐";
+}
+
+/** 같은 날 시작하는 단계끼리 겹치는 첫 시각. 자정을 넘겨 다음 날과 겹치는 것은 자동으로 전환되므로 문제가 아닙니다. */
+export function findOverlap(steps) {
+  for (let day = 0; day < 7; day++) {
+    let end = 0;
+    for (const b of sorted(steps.filter((s) => s.days.includes(day)))) {
+      if (b.start < end) return day * 1440 + b.start;
+      end = b.end;
+    }
+  }
+  return null;
+}
+
+/** 문제가 있으면 이유를, 없으면 빈 문자열을 돌려줍니다. */
+export function checkFavorite(f) {
+  if (!f.steps.length) return "단계를 하나 이상 추가해 주세요.";
+  if (f.steps.length > MAX_STEPS) return `단계는 ${MAX_STEPS}개까지 만들 수 있습니다.`;
+  if (f.steps.some((b) => !b.days.length)) return "요일을 하나 이상 선택해 주세요.";
+  const at = findOverlap(f.steps);
+  return at === null ? "" : `${weekText(at)}에 단계가 겹칩니다. 시간을 고쳐 주세요.`;
+}
+export function checkSchedule(s) {
+  for (const f of s.favorites) { const problem = checkFavorite(f); if (problem) return `${f.name}: ${problem}`; }
+  const at = findOverlap(s.favorites.filter((f) => f.enabled).flatMap((f) => f.steps));
+  return at === null ? "" : `켜 둔 즐겨찾기가 ${weekText(at)}에 겹칩니다.`;
+}
+/** favorite을 켜면 겹치는, 이미 켜져 있는 즐겨찾기 */
+export const conflictsOf = (s, favorite) => s.favorites.filter((f) => f !== favorite && f.enabled && findOverlap([...f.steps, ...favorite.steps]) !== null);
+
+/** 전날 밤 예약이 정한 끝보다 일찍 다음 날 예약으로 바뀌는 곳 */
+export function getHandovers(s) {
+  const on = s.favorites.filter((f) => f.enabled).flatMap((f) => f.steps.map((step) => ({ f, step }))), result = [];
+  for (const day of [1, 2, 3, 4, 5, 6, 0]) {
+    const today = on.filter((x) => x.step.days.includes(day)).sort((a, b) => a.step.start - b.step.start)[0];
+    if (!today) continue;
+    for (const from of on.filter((x) => x.step.days.includes((day + 6) % 7) && x.step.end > 1440 + today.step.start))
+      result.push(`${DAY_NAMES[day]}요일 ${minuteText(today.step.start)}  ${from.f.name} → ${today.f.name}`);
+  }
+  return result;
+}
+/** 저장한 뒤 보여 줄 한 줄 설명 */
+export function describe(s, now) {
+  const card = getCard({ ...s, quick: null }, now);
+  return card.next ? `다음 작동 ${card.next}` : card.title;
+}
+/** 단계 하나의 끝 시각을 정합니다. 시작보다 이르거나 같으면 다음 날로 봅니다. */
+export const setEnd = (b, minute) => { b.end = minute > b.start ? minute : minute + 1440; };
+/** "몇 월 며칠 (요일)"과 서버에 보낼 날짜. days는 오늘부터 며칠 전인지입니다. */
+export function dateOf(now, days = 0) {
+  const t = dayOf(now) - days * DAY, d = new Date(t);
+  return { text: `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 (${DAY_NAMES[weekday(t)]})`, value: d.toISOString().slice(0, 10) };
+}
+export const shortTime = (t) => { const d = new Date(t); return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${clock(t)}`; };
