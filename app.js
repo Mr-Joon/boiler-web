@@ -1,9 +1,9 @@
 // 로그인과 첫 화면
-import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.3.1";
-import { AWAY, OFF, ONDOL, ROOM, clock, getCard, getLastRun, getOperation, getTotals, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.3.1";
-import { logRow, openData, openLog } from "./records.js?v=1.3.1";
-import { hasChart, showTemps } from "./temps.js?v=1.3.1";
-import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.3.1";
+import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.3.2";
+import { AWAY, OFF, ONDOL, ROOM, clock, getCard, getLastRun, getOperation, getTotals, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.3.2";
+import { logRow, openData, openLog } from "./records.js?v=1.3.2";
+import { hasChart, showTemps } from "./temps.js?v=1.3.2";
+import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.3.2";
 
 const REFRESH = 60_000; // 화면이 보일 때 1분마다 조회
 
@@ -198,12 +198,14 @@ const go = (openPage) => async () => {
 $("navHome").onclick = go();
 $("navSchedule").onclick = go(openSchedule);
 $("navLog").onclick = go(openLog);
-const openRuns = go(() => openData(data && getTotals(data.days, data.logs, toKorea(Date.now()))));
-$("navData").onclick = openRuns;
+const openRuns = (period) => go(() => openData(data && getTotals(data.days, data.logs, toKorea(Date.now())), period));
+$("navData").onclick = openRuns("week");
 $("openSchedule").onclick = $("scheduleCard").onclick = go(openSchedule);
 $("openLog").onclick = $("recent").onclick = go(openLog);
-$("openData").onclick = openRuns;
-$("totals").onclick = (e) => { e.stopPropagation(); openRuns(); }; // 예약 카드 안에 있어서, 예약 화면이 함께 열리지 않게 합니다.
+$("openData").onclick = openRuns("week");
+// 예약 카드 안에서 가동 시간은 데이터, 마지막 작동은 기록을 엽니다. 예약 화면이 함께 열리지 않게 합니다.
+const inCard = (open) => (e) => { e.stopPropagation(); open(); };
+$("totals").onclick = (e) => inCard(openRuns(e.target.closest("span") === $("totals").lastElementChild ? "month" : "week"))(e);
 whenScheduleClosed(() => refresh(true));
 whenLoggedOut(openLogin);
 
@@ -223,7 +225,7 @@ function show() {
   if (s) {
     const off = s.mode === OFF;
     document.body.classList.toggle("cold", off || s.mode === AWAY);
-    $("online").textContent = `${s.online ? "연결됨" : "연결 끊김"} · ${clock(toKorea(data.readAt))} 조회`;
+    $("online").textContent = `${s.online ? "연결됨" : "연결 끊김"} ${clock(toKorea(data.readAt))}`;
     $("online").className = "online " + (s.online ? "on" : "off");
     $("power").lastElementChild.textContent = off ? "켜기" : "끄기";
     $("power").classList.toggle("white", off);
@@ -350,8 +352,11 @@ function showSchedule() {
     $("steps").append(row);
   }
   const rows = [["다음 작동", card.next, "next"], ["마지막", getLastRun(s.logs, now)], ["다음 예약", card.other]];
-  for (const [name, text, style = ""] of rows)
-    if (text) $("rows").append(Object.assign(document.createElement("dt"), { textContent: name }), Object.assign(document.createElement("dd"), { textContent: text, className: style }));
+  for (const [name, text, style = ""] of rows) if (text) {
+    const cells = [Object.assign(document.createElement("dt"), { textContent: name }), Object.assign(document.createElement("dd"), { textContent: text, className: style })];
+    if (name === "마지막") for (const cell of cells) cell.onclick = inCard(go(openLog));
+    $("rows").append(...cells);
+  }
 }
 
 // ---------- 시작 ----------
@@ -364,6 +369,7 @@ document.addEventListener("visibilitychange", () => {
 
 for (const node of document.querySelectorAll("[data-icon]")) node.textContent = icon(node.dataset.icon);
 for (const node of document.querySelectorAll(".version")) node.textContent = VERSION;
+$("version").textContent = VERSION.replace("웹 ", "");
 for (const node of document.querySelectorAll("[data-back]")) node.onclick = () => history.back();
 say("");
 if (window.top !== window.self) document.body.replaceChildren(); // 다른 사이트 안에 숨겨서 누르게 하는 것을 막습니다.

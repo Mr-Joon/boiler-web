@@ -9,14 +9,14 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#5E3494">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="보일러">
+<meta name="apple-mobile-web-app-title" content="보일러 제어">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>보일러</title>
+<title>보일러 제어</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=1.3.1">
-<script type="module" src="app.js?v=1.3.1"></script>
+<link rel="stylesheet" href="style.css?v=1.3.2">
+<script type="module" src="app.js?v=1.3.2"></script>
 </head>
 <body>
 <noscript>자바스크립트를 켜 주세요.</noscript>
@@ -24,7 +24,7 @@
 <!-- 로그인 -->
 <main id="login" class="page" hidden>
   <form id="loginForm" class="card login">
-    <h1>보일러 <small class="version"></small></h1>
+    <h1>보일러 제어 <small class="version"></small></h1>
     <p class="sub">귀뚜라미 앱 계정으로 로그인해 주세요.</p>
     <label>아이디<input id="userId" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="100" required></label>
     <label>비밀번호<input id="password" type="password" autocomplete="current-password" maxlength="100" required></label>
@@ -35,7 +35,7 @@
 
 <!-- PC의 왼쪽 메뉴 -->
 <nav id="nav" aria-label="메뉴">
-  <h1>보일러 <small class="version"></small></h1>
+  <h1>보일러 제어</h1>
   <button id="navHome"><i data-icon="home"></i>홈</button>
   <button id="navSchedule"><i data-icon="schedule"></i>예약</button>
   <button id="navLog"><i data-icon="history"></i>기록</button>
@@ -46,10 +46,7 @@
 <!-- 첫 화면 -->
 <main id="home" class="page" hidden>
   <header>
-    <div class="grow">
-      <h1>보일러 <span class="version"></span></h1>
-      <div id="online" class="online">확인 중</div>
-    </div>
+    <div class="grow name"><h1>보일러 제어</h1><small id="version"></small><div id="online" class="online">확인 중</div></div>
     <button id="logout" class="plain" aria-label="로그아웃"><i data-icon="logout"></i></button>
     <button id="refreshTop" class="button small"><i data-icon="refresh"></i>조회</button>
     <button id="power" class="button small"><i data-icon="power"></i><span>전원</span></button>

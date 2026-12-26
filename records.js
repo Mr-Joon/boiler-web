@@ -1,6 +1,6 @@
 // 기록 화면과 난방 데이터 화면
-import { $, ask, button, choose, el, iconEl, open, send, temp } from "./core.js?v=1.3.1";
-import { DAY_NAMES, clock, dateOf, lengthText, minuteText, shortTime, toKorea } from "./logic.js?v=1.3.1";
+import { $, ask, button, choose, el, iconEl, open, send, temp } from "./core.js?v=1.3.2";
+import { DAY_NAMES, clock, dateOf, lengthText, minuteText, shortTime, toKorea } from "./logic.js?v=1.3.2";
 
 // ==================== 기록 ====================
 const KEEP_DAYS = 90; // 서버의 보관 기간
@@ -57,9 +57,10 @@ const FEELS = { "-1": "추움", 0: "적당함", 1: "더움" };
 let data = null, busy = false;
 
 /** totals: logic.js의 getTotals. 읽지 못했으면 null입니다. */
-export function openData(totals) {
+export function openData(totals, shown = "week") {
   open({ id: "data" });
   runs = totals;
+  period = shown;
   picked = null;
   showRuns();
   $("fuelDate").value = $("fuelDate").max = dateOf(toKorea(Date.now())).value;
