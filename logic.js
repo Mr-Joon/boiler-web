@@ -1,6 +1,7 @@
 // 예약 카드와 운전 방식 계산. 안드로이드 앱(BoilerServer.cs)과 같은 규칙입니다.
 // 시각은 모두 "한국 시각의 밀리초"로 다룹니다. (휴대폰의 시간대와 관계없이 같은 결과)
-const MIN = 60_000, DAY = 1440 * MIN;
+export const MIN = 60_000;
+const DAY = 1440 * MIN;
 const SHORT_STOP = 10; // 다른 단계가 이 시간(분) 안에 시작하면 서버가 멈추지 않고 이어 갑니다.
 export const DAY_NAMES = ["일", "월", "화", "수", "목", "금", "토"];
 export const OFF = "0101", ROOM = "0102", ONDOL = "0104", AWAY = "0106";
@@ -167,20 +168,24 @@ export function getLastRun(logs, now) {
   return "";
 }
 
-/** 오늘 예약과 즉시 시작으로 가동한 횟수와 합계(분). logs는 이틀치입니다. */
-export function getToday(logs, now) {
-  let count = 0, total = 0, started = null;
-  const finish = (end) => {
-    if (started !== null && end > dayOf(now)) { count++; total += end - Math.max(started, dayOf(now)); } // 어제 시작한 작동은 0시부터
-    started = null;
-  };
+/** 예약과 즉시 시작으로 가동한 시간들 [시작, 끝]. logs는 이틀치이고, 가동 중이면 지금까지입니다. */
+export function getRuns(logs, now) {
+  const runs = [];
+  let started = null;
+  const finish = (end) => { if (started !== null) runs.push([started, end]); started = null; };
   for (const log of [...logs].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) {
     const at = toKorea(log.at), app = log.source === "app";
     if (!app && /(온돌|실내난방) \d+℃ 시작/.test(log.message)) started ??= at;
     else if (app ? log.ok && /→ (꺼짐|외출)/.test(log.message) : /난방 멈춤|건너뛰었습니다/.test(log.message)) finish(at);
   }
   finish(now);
-  return { count, minutes: Math.round(total / MIN) };
+  return runs;
+}
+
+/** 오늘 가동한 횟수와 합계(분) */
+export function getToday(logs, now) {
+  const today = getRuns(logs, now).filter(([, end]) => end > dayOf(now)); // 어제 시작한 작동은 0시부터
+  return { count: today.length, minutes: Math.round(today.reduce((sum, [start, end]) => sum + end - Math.max(start, dayOf(now)), 0) / MIN) };
 }
 
 /** 노르웨이 기상청의 날씨 기호를 이름과 아이콘으로 바꿉니다. */

@@ -15,8 +15,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=1.2.1">
-<script type="module" src="app.js?v=1.2.1"></script>
+<link rel="stylesheet" href="style.css?v=1.2.2">
+<script type="module" src="app.js?v=1.2.2"></script>
 </head>
 <body>
 <noscript>자바스크립트를 켜 주세요.</noscript>
@@ -83,6 +83,8 @@
       <div class="dial"><svg id="dial" viewBox="0 0 160 160" aria-hidden="true"></svg><div><span id="dialValue">--</span><small id="dialTitle">설정</small></div></div>
       <div class="side"><button id="plus" class="round" aria-label="온도 올리기"><i data-icon="plus"></i></button><small>현재 난방수</small><span><i data-icon="water" class="orange"></i><b id="heatingNow">--</b></span></div>
     </div>
+    <!-- 큰 가로 화면(12.9인치 아이패드, PC)에서만 보입니다. -->
+    <div class="temps" id="temps"><div class="title"><b>최근 24시간</b><span class="hint">밝은 띠는 가동 시간</span><small id="tempsRange"></small></div><svg id="tempsChart" role="img" aria-label="최근 24시간 실내와 난방수 온도 그래프"></svg></div>
   </section>
 
   <section class="card schedule" id="scheduleCard">

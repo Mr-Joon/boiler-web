@@ -1,4 +1,4 @@
-@font-face { font-family: Icons; src: url(icons.woff2?v=1.2.1) format("woff2"); font-display: block; }
+@font-face { font-family: Icons; src: url(icons.woff2?v=1.2.2) format("woff2"); font-display: block; }
 :root { color-scheme: dark; --text: #F2F5F8; --sub: #CBC1D6; --accent: #FFB27A; --ok: #7BE0B8; --error: #FF9A8C; --manual: #A9CBFF; --dark: #2E1639; }
 * { box-sizing: border-box; margin: 0; }
 body { word-break: keep-all; overflow-wrap: anywhere; }
@@ -127,7 +127,7 @@ ul { list-style: none; padding: 0; } li { overflow-wrap: anywhere; } .logs li, #
 ::placeholder { color: #CBC1D6B3; opacity: 1; } .logs li > span:nth-child(-n+2) { flex: none; }
 
 .part { display: flex; flex-direction: column; gap: .5625rem; min-width: 0; }
-#nav, .recent { display: none; }
+#nav, .recent, .temps { display: none; }
 .recent { cursor: pointer; overflow: hidden; height: 0; min-height: 100%; } /* 남는 자리만큼만 보여 줍니다. */
 .recent li { padding: .375rem .125rem; font-size: .8125rem; } .recent .title { margin-bottom: .125rem; }
 
@@ -201,6 +201,11 @@ ul { list-style: none; padding: 0; } li { overflow-wrap: anywhere; } .logs li, #
   /* 왼쪽 메뉴와 겹치는 버튼은 숨깁니다. */
   [data-back], #logout, #menu, #nav .version { display: none; } #home:not(:has(#confirm:not([hidden]))) #quick { grid-row: 6 / 8; } #refreshTop { display: flex; }
   #log { max-width: 56rem; } #favorite, #step { max-width: 68rem; }
+}
+/* 최근 24시간 온도: 다이얼을 줄여도 충분히 큰 화면에만 */
+@media (min-width: 1200px) and (min-height: 850px) and (orientation: landscape) {
+  .temps { display: flex; flex-direction: column; height: 26dvh; padding-top: .75rem; border-top: 1px solid #ffffff24; } .temps .title { margin-bottom: .25rem; }
+  .temps svg { flex: 1; min-height: 0; width: 100%; fill: none; }
 }
 @media (min-width: 1800px) and (min-height: 1000px) and (orientation: landscape) { html { font-size: 20px; } }
 /* 마우스를 올렸을 때 */

@@ -1,8 +1,9 @@
 // 로그인과 첫 화면
-import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.2.1";
-import { AWAY, OFF, ONDOL, ROOM, clock, getCard, getLastRun, getOperation, getToday, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.2.1";
-import { logRow, openData, openLog } from "./records.js?v=1.2.1";
-import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.2.1";
+import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.2.2";
+import { AWAY, OFF, ONDOL, ROOM, clock, getCard, getLastRun, getOperation, getToday, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.2.2";
+import { logRow, openData, openLog } from "./records.js?v=1.2.2";
+import { hasChart, showTemps } from "./temps.js?v=1.2.2";
+import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.2.2";
 
 const REFRESH = 60_000; // 화면이 보일 때 1분마다 조회
 
@@ -39,7 +40,9 @@ async function run(work) {
 
 const refresh = (keepMessage = false) => run(async () => {
   if (!keepMessage && !data) say("조회 중...");
-  data = await send({ action: "home" });
+  const temps = data?.temps;
+  data = await send(hasChart() ? { action: "home", temps: true } : { action: "home" });
+  data.temps ??= temps; // 그래프를 읽지 못했으면 이전 그래프를 둡니다.
   if (!keepMessage) say("");
 });
 
@@ -236,6 +239,7 @@ function show() {
   showDial();
   showWeather(data?.weather);
   showSchedule();
+  if (data) showTemps(data.temps, data.logs, data.readAt);
 }
 
 function showDial() {
