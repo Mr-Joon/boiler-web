@@ -15,8 +15,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=1.2.2">
-<script type="module" src="app.js?v=1.2.2"></script>
+<link rel="stylesheet" href="style.css?v=1.3.0">
+<script type="module" src="app.js?v=1.3.0"></script>
 </head>
 <body>
 <noscript>자바스크립트를 켜 주세요.</noscript>
@@ -93,6 +93,7 @@
     <b id="note" class="note" hidden></b>
     <div id="steps"></div>
     <dl id="rows"></dl>
+    <button id="totals" class="totals" aria-label="가동 시간 자세히 보기" hidden><span><small>오늘 가동</small><b></b></span><span><small>이번 주</small><b></b></span><span><small>이번 달</small><b></b></span></button>
   </section>
 
   <!-- 가로로 넓은 화면(패드, PC)에서만 보입니다. -->
@@ -141,6 +142,7 @@
 <main id="data" class="page" hidden>
   <header><button class="button small" data-back><i data-icon="back"></i>뒤로</button><h1 class="grow">난방 데이터</h1></header>
   <div class="body">
+    <section class="card block" id="runs"><div class="line"><b class="grow">가동 시간</b><div id="runsPeriod"></div></div><p id="runsTotal"></p><div id="runsBars" class="bars"></div><small id="runsHint"></small></section>
     <section class="card block"><b>자동 수집</b><p id="collect" class="lines">확인 중</p><small>서버가 실내·난방수 온도를 5~10분마다, 날씨를 1시간마다 기록합니다.</small></section>
     <section class="card block"><b>지금 어떠세요?</b><div id="feelButtons" class="actions"></div><small id="feelLast"></small></section>
     <section class="card block"><b>연료</b><div id="fuelTypes"></div>

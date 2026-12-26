@@ -1,9 +1,9 @@
 // 로그인과 첫 화면
-import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.2.2";
-import { AWAY, OFF, ONDOL, ROOM, clock, getCard, getLastRun, getOperation, getToday, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.2.2";
-import { logRow, openData, openLog } from "./records.js?v=1.2.2";
-import { hasChart, showTemps } from "./temps.js?v=1.2.2";
-import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.2.2";
+import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.3.0";
+import { AWAY, OFF, ONDOL, ROOM, clock, getCard, getLastRun, getOperation, getTotals, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.3.0";
+import { logRow, openData, openLog } from "./records.js?v=1.3.0";
+import { hasChart, showTemps } from "./temps.js?v=1.3.0";
+import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.3.0";
 
 const REFRESH = 60_000; // 화면이 보일 때 1분마다 조회
 
@@ -198,10 +198,12 @@ const go = (openPage) => async () => {
 $("navHome").onclick = go();
 $("navSchedule").onclick = go(openSchedule);
 $("navLog").onclick = go(openLog);
-$("navData").onclick = go(openData);
+const openRuns = go(() => openData(data && getTotals(data.days, data.logs, toKorea(Date.now()))));
+$("navData").onclick = openRuns;
 $("openSchedule").onclick = $("scheduleCard").onclick = go(openSchedule);
 $("openLog").onclick = $("recent").onclick = go(openLog);
-$("openData").onclick = go(openData);
+$("openData").onclick = openRuns;
+$("totals").onclick = (e) => { e.stopPropagation(); openRuns(); }; // 예약 카드 안에 있어서, 예약 화면이 함께 열리지 않게 합니다.
 whenScheduleClosed(() => refresh(true));
 whenLoggedOut(openLogin);
 
@@ -303,6 +305,9 @@ function showSchedule() {
   $("operation").hidden = !s;
   $("steps").replaceChildren();
   $("rows").replaceChildren();
+  const totals = data && getTotals(data.days, data.logs, now);
+  $("totals").hidden = !totals;
+  if (totals) [totals.today, totals.week.minutes, totals.month.minutes].forEach((minutes, i) => { $("totals").children[i].lastElementChild.textContent = lengthText(minutes); });
   $("recentList").replaceChildren(...(data?.logs ?? []).slice(0, 20).map((l) => logRow({ ...l, message: l.message.replace(/^전송 실패, 1분 뒤 다시 시도합니다\..*$/s, "전송 실패 · 1분 뒤 재시도") }, shortTime(toKorea(l.at)))));
   if (!s) {
     if (data) $("scheduleTitle").textContent = "예약 서버 확인 불가";
@@ -341,9 +346,7 @@ function showSchedule() {
     row.append(mark, ...[line.time, line.mode, line.repeat].map((text) => Object.assign(document.createElement("span"), { textContent: text })));
     $("steps").append(row);
   }
-  const today = data.logs && getToday(data.logs, now);
-  const rows = [["다음 작동", card.next, "next"], ["마지막", getLastRun(s.logs, now)],
-    ["오늘 가동", !today ? "" : today.count ? `${today.count}번 · 모두 ${lengthText(today.minutes)}` : "아직 없음"], ["다음 예약", card.other]];
+  const rows = [["다음 작동", card.next, "next"], ["마지막", getLastRun(s.logs, now)], ["다음 예약", card.other]];
   for (const [name, text, style = ""] of rows)
     if (text) $("rows").append(Object.assign(document.createElement("dt"), { textContent: name }), Object.assign(document.createElement("dd"), { textContent: text, className: style }));
 }

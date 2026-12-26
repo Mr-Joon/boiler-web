@@ -188,6 +188,28 @@ export function getToday(logs, now) {
   return { count: today.length, minutes: Math.round(today.reduce((sum, [start, end]) => sum + end - Math.max(start, dayOf(now)), 0) / MIN) };
 }
 
+/**
+ * 오늘, 이번 주(월요일부터), 이번 달의 가동 시간. days는 서버가 계산한 날짜별 합계이고, 오늘은 방금 읽은 기록으로 다시 셉니다.
+ * week와 month의 days는 그 기간의 모든 날짜이고, 아직 오지 않은 날의 minutes는 null입니다.
+ */
+export function getTotals(days, logs, now) {
+  if (!days || !logs) return null;
+  const today = dayOf(now), d = new Date(today), saved = new Map(days.map((x) => [x.day, x]));
+  const period = (from, to) => {
+    const list = [];
+    for (let t = from; t < to; t += DAY) {
+      const { minutes, count } = t > today ? { minutes: null, count: 0 } : t === today ? getToday(logs, now) : saved.get(new Date(t).toISOString().slice(0, 10)) ?? { minutes: 0, count: 0 };
+      list.push({ at: t, today: t === today, minutes, count });
+    }
+    return { days: list, minutes: list.reduce((sum, x) => sum + x.minutes, 0) };
+  };
+  const monday = today - (d.getUTCDay() + 6) % 7 * DAY;
+  return {
+    today: getToday(logs, now).minutes, week: period(monday, monday + 7 * DAY),
+    month: period(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1), Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)),
+  };
+}
+
 /** 노르웨이 기상청의 날씨 기호를 이름과 아이콘으로 바꿉니다. */
 export function weatherLook(symbol) {
   const kind = symbol.split("_")[0], night = symbol.endsWith("_night");

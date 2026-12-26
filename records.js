@@ -1,6 +1,6 @@
 // 기록 화면과 난방 데이터 화면
-import { $, ask, button, choose, el, iconEl, open, send, temp } from "./core.js?v=1.2.2";
-import { clock, dateOf, shortTime, toKorea } from "./logic.js?v=1.2.2";
+import { $, ask, button, choose, el, iconEl, open, send, temp } from "./core.js?v=1.3.0";
+import { DAY_NAMES, clock, dateOf, lengthText, minuteText, shortTime, toKorea } from "./logic.js?v=1.3.0";
 
 // ==================== 기록 ====================
 const KEEP_DAYS = 90; // 서버의 보관 기간
@@ -56,10 +56,34 @@ const FUELS = {
 const FEELS = { "-1": "추움", 0: "적당함", 1: "더움" };
 let data = null, busy = false;
 
-export function openData() {
+/** totals: logic.js의 getTotals. 읽지 못했으면 null입니다. */
+export function openData(totals) {
   open({ id: "data" });
+  runs = totals;
+  picked = null;
+  showRuns();
   $("fuelDate").value = $("fuelDate").max = dateOf(toKorea(Date.now())).value;
   run("", { action: "data" });
+}
+
+// ---------- 가동 시간 ----------
+let runs = null, period = "week", picked = null; // picked: 막대를 눌러 고른 날
+
+function showRuns() {
+  $("runs").hidden = !runs;
+  if (!runs) return;
+  $("runsPeriod").replaceChildren(choose([["week", "이번 주"], ["month", "이번 달"]], period, (key) => { period = key; picked = null; showRuns(); }));
+  const { days, minutes } = runs[period], most = Math.max(60, ...days.map((d) => d.minutes ?? 0)), day = days.find((d) => d.at === picked);
+  $("runsTotal").textContent = lengthText(minutes);
+  $("runsHint").textContent = day ? `${dateOf(day.at).text} · ${day.minutes ? `${lengthText(day.minutes)}, ${day.count}번` : "가동 없음"}` : "막대를 누르면 그날의 시간이 나옵니다. 예약과 즉시 시작으로 난방을 켠 시간입니다.";
+  $("runsBars").className = `bars ${period}`;
+  $("runsBars").replaceChildren(...days.map((d) => {
+    const date = new Date(d.at).getUTCDate(), bar = el("i");
+    bar.style.height = `${(d.minutes ?? 0) / most * 100}%`;
+    return el("button", { type: "button", className: (d.today ? "today " : "") + (d === day ? "on" : ""), disabled: d.minutes === null, ariaLabel: `${dateOf(d.at).text} ${d.minutes === null ? "" : lengthText(d.minutes)}`, onclick: () => { picked = d === day ? null : d.at; showRuns(); } },
+      el("span", {}, el("small", { textContent: period === "week" && d.minutes ? minuteText(d.minutes).replace(/^0/, "") : "" }), bar),
+      el("small", { textContent: period === "week" ? DAY_NAMES[new Date(d.at).getUTCDay()] : date === 1 || date % 5 === 0 ? date : "" }));
+  }));
 }
 
 async function run(success, body) {
