@@ -2,7 +2,7 @@
 
 집 보일러를 조회하고 조작하는 화면입니다. 화면 파일만 들어 있으며, 계정이나 예약 내용은 없습니다.
 
-- `index.html`, `style.css`: 화면의 모양
+- `index.html`, `style.css`: 화면의 모양 (모바일, 패드, PC 배치는 `style.css` 아래쪽)
 - `app.js`: 로그인과 첫 화면 / `schedule.js`: 예약 / `records.js`: 기록과 데이터 / `core.js`: 함께 쓰는 기능
 - `logic.js`: 예약 계산
 - `icons.woff2`: [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache License 2.0) 중 쓰는 것만 담은 글꼴

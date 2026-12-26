@@ -1,8 +1,8 @@
 // 로그인과 첫 화면
-import { $, VERSION, ask as askBox, current, getToken, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.1.0";
-import { AWAY, OFF, ONDOL, ROOM, clock, getCard, getLastRun, getOperation, getToday, leftText, lengthText, toKorea, weatherLook } from "./logic.js?v=1.1.0";
-import { openData, openLog } from "./records.js?v=1.1.0";
-import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.1.0";
+import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.2.0";
+import { AWAY, OFF, ONDOL, ROOM, clock, getCard, getLastRun, getOperation, getToday, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.2.0";
+import { logRow, openData, openLog } from "./records.js?v=1.2.0";
+import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.2.0";
 
 const REFRESH = 60_000; // 화면이 보일 때 1분마다 조회
 
@@ -126,7 +126,7 @@ function step(amount) {
 }
 
 function cancel() {
-  if (!pending) return;
+  if (!pending || busy) return;
   pending = null;
   say("변경을 취소했습니다.");
   show();
@@ -180,16 +180,24 @@ $("stop").onclick = async () => {
 };
 
 $("refresh").onclick = () => refresh();
-$("logout").onclick = async () => {
+$("logout").onclick = $("navLogout").onclick = async () => {
   if (!await ask("로그아웃", "이 기기에서 로그아웃할까요? 예약은 계속 실행됩니다.", "로그아웃")) return;
   request({ action: "logout", token: getToken() }).catch(() => {});
   openLogin();
 };
 
 // ---------- 다른 화면 ----------
-const go = (openPage) => () => { if (!busy) { cancel(); openPage(); } };
+const go = (openPage) => async () => {
+  if (isAsking()) return;
+  cancel();
+  if (await goHome()) openPage?.();
+};
+$("navHome").onclick = go();
+$("navSchedule").onclick = go(openSchedule);
+$("navLog").onclick = go(openLog);
+$("navData").onclick = go(openData);
 $("openSchedule").onclick = $("scheduleCard").onclick = go(openSchedule);
-$("openLog").onclick = go(openLog);
+$("openLog").onclick = $("recent").onclick = go(openLog);
 $("openData").onclick = go(openData);
 whenScheduleClosed(() => refresh(true));
 whenLoggedOut(openLogin);
@@ -204,7 +212,7 @@ function show() {
   const s = data?.state;
   $("menu").hidden = !!pending && !busy;
   $("confirm").hidden = !pending || busy;
-  for (const id of ["refresh", "start", "stop", "openSchedule", "openLog", "openData"]) $(id).disabled = busy;
+  for (const id of ["refresh", "start", "stop"]) $(id).disabled = busy;
   $("power").disabled = busy || !s?.online;
 
   if (s) {
@@ -291,6 +299,7 @@ function showSchedule() {
   $("operation").hidden = !s;
   $("steps").replaceChildren();
   $("rows").replaceChildren();
+  $("recentList").replaceChildren(...(data?.logs ?? []).slice(0, 20).map((l) => logRow(l, shortTime(toKorea(l.at)))));
   if (!s) {
     if (data) $("scheduleTitle").textContent = "예약 서버 확인 불가";
     $("scheduleBadge").hidden = $("progress").hidden = $("note").hidden = true;

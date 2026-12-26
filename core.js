@@ -1,5 +1,5 @@
 // 여러 화면이 함께 쓰는 기능: 서버 통신, 확인 창, 화면 이동, 화면 부품
-export const VERSION = "웹 v1.1.0";
+export const VERSION = "웹 v1.2.0";
 const SERVER = "https://dywuixdcpvvqeftsqtzl.supabase.co/functions/v1/boiler-web";
 const TOKEN = "boiler-token";
 
@@ -100,6 +100,7 @@ export function ask(title, text, accept, reject = "취소") {
 const stack = [];
 export const current = () => stack.at(-1)?.id;
 function reveal() {
+  document.body.dataset.page = current(); // PC의 왼쪽 메뉴에서 지금 화면을 표시합니다.
   for (const page of document.querySelectorAll(".page")) page.hidden = page.id !== current();
   scrollTo(0, 0);
 }
@@ -120,6 +121,13 @@ export function close(result) {
   stack.at(-1).result = result;
   history.back();
 }
+let arrived = null;
+/** 열린 화면을 모두 닫고 첫 화면으로 갑니다. 편집 중인 화면에 남기로 하면 false를 돌려줍니다. */
+export function goHome() {
+  if (stack.length < 2) return Promise.resolve(true);
+  return new Promise((resolve) => { arrived = resolve; history.go(1 - stack.length); });
+}
+const finish = (ok) => { arrived?.(ok); arrived = null; };
 addEventListener("popstate", async (e) => {
   const depth = e.state?.depth ?? 1;
   if (depth > stack.length) return history.go(stack.length - depth); // 닫은 화면을 "앞으로"로 다시 열지 않습니다.
@@ -127,12 +135,13 @@ addEventListener("popstate", async (e) => {
   while (stack.length > Math.max(1, depth)) {
     const page = stack.at(-1);
     if (page.result === undefined && page.canLeave && !(await page.canLeave())) {
-      history.pushState({ depth: stack.length }, "");
-      return;
+      history.go(stack.length - depth); // 이동하기 전 위치로 되돌립니다.
+      return finish(false);
     }
-    if (page !== stack.at(-1)) return; // 묻는 동안 로그아웃된 경우
+    if (page !== stack.at(-1)) return finish(false); // 묻는 동안 로그아웃된 경우
     stack.pop();
     reveal();
     page.closed?.(page.result);
   }
+  finish(true);
 });

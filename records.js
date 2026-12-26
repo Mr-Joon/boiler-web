@@ -1,6 +1,6 @@
 // 기록 화면과 난방 데이터 화면
-import { $, ask, button, choose, el, iconEl, open, send, temp } from "./core.js?v=1.1.0";
-import { clock, dateOf, shortTime, toKorea } from "./logic.js?v=1.1.0";
+import { $, ask, button, choose, el, iconEl, open, send, temp } from "./core.js?v=1.2.0";
+import { clock, dateOf, shortTime, toKorea } from "./logic.js?v=1.2.0";
 
 // ==================== 기록 ====================
 const KEEP_DAYS = 90; // 서버의 보관 기간
@@ -36,11 +36,13 @@ function showLogs(message = "") {
   $("logFilter").replaceChildren(choose(FILTERS, filter, (key) => { filter = key; showLogs(message); }));
   const shown = logs.filter((l) => filter === "all" || (filter === "fail" ? !l.ok : (l.source === "app") === (filter === "direct")));
   $("logMessage").textContent = message || (shown.length ? "" : "해당하는 기록이 없습니다.");
-  $("logList").replaceChildren(...shown.map((l) => {
-    const web = l.message.startsWith("[웹] "), app = l.source === "app";
-    return el("li", {}, el("span", { textContent: clock(toKorea(l.at)) }), el("span", { className: app ? "direct" : "auto", textContent: web ? "웹" : app ? "앱" : "예약" }),
-      iconEl(l.ok ? "check" : "close", l.ok ? "green" : "error"), el("span", { className: l.ok ? "grow" : "grow error", textContent: web ? l.message.slice(4) : l.message }));
-  }));
+  $("logList").replaceChildren(...shown.map((l) => logRow(l, clock(toKorea(l.at)))));
+}
+/** 기록 한 줄: 시각, 앱/웹/예약, 성공 여부, 내용 */
+export function logRow(l, time) {
+  const web = l.message.startsWith("[웹] "), app = l.source === "app";
+  return el("li", {}, el("span", { textContent: time }), el("span", { className: app ? "direct" : "auto", textContent: web ? "웹" : app ? "앱" : "예약" }),
+    iconEl(l.ok ? "check" : "close", l.ok ? "green" : "error"), el("span", { className: l.ok ? "grow" : "grow error", textContent: web ? l.message.slice(4) : l.message }));
 }
 $("logPrevious").onclick = () => { ago++; loadLogs(); };
 $("logNext").onclick = () => { ago--; loadLogs(); };

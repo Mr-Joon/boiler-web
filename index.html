@@ -15,8 +15,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=1.1.0">
-<script type="module" src="app.js?v=1.1.0"></script>
+<link rel="stylesheet" href="style.css?v=1.2.0">
+<script type="module" src="app.js?v=1.2.0"></script>
 </head>
 <body>
 <noscript>자바스크립트를 켜 주세요.</noscript>
@@ -32,6 +32,16 @@
     <button id="loginButton" class="button main">로그인</button>
   </form>
 </main>
+
+<!-- PC의 왼쪽 메뉴 -->
+<nav id="nav" aria-label="메뉴">
+  <h1>보일러 <small class="version"></small></h1>
+  <button id="navHome"><i data-icon="home"></i>홈</button>
+  <button id="navSchedule"><i data-icon="schedule"></i>예약</button>
+  <button id="navLog"><i data-icon="history"></i>기록</button>
+  <button id="navData"><i data-icon="data"></i>데이터</button>
+  <button id="navLogout"><i data-icon="logout"></i>로그아웃</button>
+</nav>
 
 <!-- 첫 화면 -->
 <main id="home" class="page" hidden>
@@ -51,7 +61,7 @@
     <div class="right"><span id="weatherRange"></span><small id="weatherDetail"></small></div>
   </section>
 
-  <section class="card">
+  <section class="card mode">
     <div class="title"><b>운전 모드</b><span id="modeHint" class="hint">확인 중</span><span id="operation" class="badge" hidden><i></i><span></span></span></div>
     <div class="group" id="modes">
       <button data-mode="room"><i data-icon="room"></i>실내난방</button>
@@ -82,7 +92,10 @@
     <dl id="rows"></dl>
   </section>
 
-  <div class="actions">
+  <!-- 가로로 넓은 화면(패드, PC)에서만 보입니다. -->
+  <section class="card recent" id="recent"><div class="title"><b>최근 기록</b></div><ul id="recentList" class="logs"></ul></section>
+
+  <div class="actions" id="quick">
     <button id="start" class="button white"><i data-icon="start"></i><span>즉시 시작<br>온돌 50℃ · 20분 작동/50분 멈춤</span></button>
     <button id="stop" class="button red"><i data-icon="stop"></i><span>즉시 정지<br>예약 취소 · 15℃</span></button>
   </div>
@@ -118,7 +131,7 @@
   <div class="line"><button id="logPrevious" class="button small" aria-label="이전 날"><i data-icon="previous"></i></button><b id="logDate" class="grow center"></b><button id="logNext" class="button small" aria-label="다음 날"><i data-icon="next"></i></button></div>
   <div id="logFilter"></div>
   <p id="logMessage" class="message" role="status"></p>
-  <ul id="logList"></ul>
+  <ul id="logList" class="logs"></ul>
 </main>
 
 <!-- 난방 데이터 -->
