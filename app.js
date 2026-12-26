@@ -1,9 +1,9 @@
 // 로그인과 첫 화면
-import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.4.0";
-import { AWAY, OFF, ONDOL, ROOM, clock, getCard, getLastRun, getOperation, getRemaining, getTotals, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.4.0";
-import { logRow, openData, openLog } from "./records.js?v=1.4.0";
-import { hasChart, showTemps } from "./temps.js?v=1.4.0";
-import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.4.0";
+import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.5.0";
+import { AWAY, OFF, ONDOL, ROOM, clock, getCard, getLastRun, getOperation, getRemaining, getTotals, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.5.0";
+import { logRow, openData, openLog } from "./records.js?v=1.5.0";
+import { hasChart, showTemps } from "./temps.js?v=1.5.0";
+import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.5.0";
 
 const REFRESH = 60_000; // 화면이 보일 때 1분마다 조회
 
@@ -26,6 +26,7 @@ let busy = false;
 async function run(work) {
   if (busy) return;
   busy = true;
+  sent++;
   show();
   try {
     await work();
@@ -38,13 +39,36 @@ async function run(work) {
   }
 }
 
-const refresh = (keepMessage = false) => run(async () => {
-  if (!keepMessage && !data) say("조회 중...");
-  const temps = data?.temps;
-  data = await send(hasChart() ? { action: "home", temps: true } : { action: "home" });
-  data.temps ??= temps; // 그래프를 읽지 못했으면 이전 그래프를 둡니다.
-  if (!keepMessage) say("");
-});
+let sent = 0, reads = 0, fails = 0; // 보낸 명령 수, 조회 번호, 이어서 실패한 횟수
+let reading = false; // 처음이거나 조회를 직접 눌러 기다리는 중
+
+/**
+ * 버튼을 잠그지 않고 조용히 조회합니다. 그동안 명령을 보냈거나 온도를 고치는 중이면, 옛날 값이 덮지 않도록 결과를 버립니다.
+ * byUser: 조회를 직접 누름, keepMessage: 명령의 결과 안내를 남겨 둠
+ */
+async function refresh({ byUser = false, keepMessage = false } = {}) {
+  if (busy) return;
+  const before = sent, mine = ++reads, isOld = () => before !== sent || mine !== reads || pending || isAsking();
+  if (byUser || !data) {
+    reading = true;
+    if (!keepMessage) say("조회 중...");
+    show();
+  }
+  try {
+    const next = await send(hasChart() ? { action: "home", temps: true } : { action: "home" });
+    if (isOld()) return;
+    next.temps ??= data?.temps; // 그래프를 읽지 못했으면 이전 그래프를 둡니다.
+    data = next;
+    fails = 0;
+    if (!keepMessage) say("");
+  } catch (e) {
+    // 자동 조회가 한 번 실패한 것은 알리지 않습니다. 이전 내용은 그대로 둡니다.
+    if (!isOld() && (byUser || !data || ++fails >= 2)) say(e.message, "error");
+  } finally {
+    if (mine === reads) reading = false;
+    if (!busy) show();
+  }
+}
 
 /** 명령을 보내고 결과를 표시한 뒤, 기록과 예약까지 새로 읽습니다. */
 async function command(body, before) {
@@ -56,7 +80,7 @@ async function command(body, before) {
     done = result.text ? `${result.text} 확인됨` : body.action === "start" ? "시작했습니다" : "모두 정지했습니다";
     say(`${done} · 조절기 화면도 확인해 주세요`, "ok");
   });
-  if (getToken()) await refresh(true); // 실패했어도 실제 상태를 다시 읽습니다.
+  if (getToken()) await refresh({ keepMessage: true }); // 실패했어도 실제 상태를 다시 읽습니다.
 }
 
 // ---------- 로그인 ----------
@@ -117,16 +141,17 @@ function lockReason() {
   return s[dialItem()] === null ? "온도를 읽지 못했습니다." : "";
 }
 
-function step(amount) {
+/** 온도를 고릅니다. 확인을 눌러야 전송됩니다. */
+function choose(value) {
   if (busy || !data || lockReason()) return;
-  const key = dialItem(), item = ITEMS[key], saved = data.state[key], before = pending?.temp ?? saved;
-  const after = Math.min(item.max, Math.max(item.min, before + amount));
-  if (amount > 0 ? after <= before : after >= before) return;
+  const key = dialItem(), item = ITEMS[key], saved = data.state[key], after = Math.min(item.max, Math.max(item.min, value));
+  if (after === (pending?.temp ?? saved)) return;
   if (after === saved) return cancel(); // 원래 값으로 돌아오면 보낼 것이 없습니다.
   pending = { item: key, temp: after };
   say(`${item.name} ${temp(saved)} → ${temp(after)} · 확인을 눌러야 전송됩니다`, "changed");
   show();
 }
+const step = (amount) => choose((pending?.temp ?? data?.state[dialItem()]) + amount);
 
 function cancel() {
   if (!pending || busy) return;
@@ -137,6 +162,7 @@ function cancel() {
 
 $("minus").onclick = () => step(-1);
 $("plus").onclick = () => step(1);
+$("range").oninput = (e) => choose(+e.target.value);
 $("cancel").onclick = cancel;
 $("send").onclick = () => pending && command({ action: "set", ...pending }, "전송 중... (10초쯤 걸립니다)");
 $("tabs").onclick = (e) => {
@@ -182,7 +208,7 @@ $("stop").onclick = async () => {
     command({ action: "stopAll" }, "정지 중... (10초쯤 걸립니다)");
 };
 
-$("refresh").onclick = $("refreshTop").onclick = () => refresh();
+$("refresh").onclick = $("refreshTop").onclick = () => refresh({ byUser: true });
 $("logout").onclick = $("navLogout").onclick = async () => {
   if (!await ask("로그아웃", "이 기기에서 로그아웃할까요? 예약은 계속 실행됩니다.", "로그아웃")) return;
   request({ action: "logout", token: getToken() }).catch(() => {});
@@ -211,7 +237,7 @@ whenLoggedOut(openLogin);
 
 // ---------- 화면 표시 ----------
 function say(text, kind = "") {
-  $("message").textContent = text || "항목을 고르고 − / + 로 조절";
+  $("message").textContent = text || "막대를 밀거나 − / + 로 조절";
   $("message").className = "hint " + kind;
 }
 
@@ -219,7 +245,8 @@ function show() {
   const s = data?.state;
   $("menu").hidden = !!pending && !busy;
   $("confirm").hidden = !pending || busy;
-  for (const id of ["refresh", "refreshTop", "start", "stop"]) $(id).disabled = busy;
+  for (const id of ["refresh", "refreshTop"]) $(id).disabled = busy || reading;
+  for (const id of ["start", "stop"]) $(id).disabled = busy || (reading && !data);
   $("power").disabled = busy || !s?.online;
 
   if (s) {
@@ -270,26 +297,24 @@ function showDial() {
   $("dialTitle").textContent = s && tab === "heat" && !isHeating() ? "난방 쉬는 중" : item.name;
   $("minus").disabled = locked || value <= item.min;
   $("plus").disabled = locked || value >= item.max;
-  drawDial(value == null ? 0 : Math.min(1, Math.max(0, (value - item.min) / (item.max - item.min))), item.color);
+  // 막대: 난방(실내)은 현재 실내, 온돌과 난방수는 현재 난방수와 비교합니다. 온수는 현재 온도를 알 수 없습니다.
+  const range = $("range"), ratio = (v) => Math.min(1, Math.max(0, (v - item.min) / (item.max - item.min)));
+  [range.min, range.max] = [item.min, item.max];
+  range.value = value ?? item.min;
+  range.disabled = locked;
+  range.style.setProperty("--ratio", value == null ? 0 : ratio(value));
+  range.style.setProperty("--color", item.color);
+  range.setAttribute("aria-valuetext", temp(value));
+  $("rangeMin").textContent = `${item.min}°`;
+  $("rangeMax").textContent = `${item.max}°`;
+  const nowTemp = { room: s?.roomNow, ondol: s?.heatingNow, heating: s?.heatingNow }[key];
+  $("mark").hidden = $("markText").hidden = nowTemp == null;
+  if (nowTemp != null) {
+    for (const id of ["mark", "markText"]) $(id).style.setProperty("--ratio", ratio(nowTemp));
+    $("markText").textContent = `현재 ${nowTemp}°`;
+  }
 }
 
-function drawDial(ratio, color) {
-  const at = (q, r) => { const a = (225 - 270 * q) * Math.PI / 180; return [80 + r * Math.cos(a), 80 - r * Math.sin(a)]; };
-  const add = (tag, values) => { const node = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in values) node.setAttribute(k, values[k]); $("dial").append(node); };
-  const arc = (q, stroke, width) => { const [x, y] = at(0, 70), [a, b] = at(q, 70); add("path", { d: `M${x} ${y}A70 70 0 ${q * 270 > 180 ? 1 : 0} 1 ${a} ${b}`, stroke, "stroke-width": width }); };
-  $("dial").replaceChildren();
-  for (let i = 0; i <= 40; i++) {
-    const [x1, y1] = at(i / 40, i % 10 ? 56 : 52), [x2, y2] = at(i / 40, 60);
-    add("line", { x1, y1, x2, y2, stroke: ratio > 0 && i / 40 <= ratio ? color + "bf" : "#ffffff33", "stroke-width": i % 10 ? 1 : 2 });
-  }
-  arc(1, "#ffffff24", 7);
-  if (ratio <= 0) return;
-  arc(ratio, color + "29", 14);
-  arc(ratio, color, 7);
-  const [cx, cy] = at(ratio, 70);
-  add("circle", { cx, cy, r: 6, fill: "#fff" });
-  add("circle", { cx, cy, r: 3, fill: color });
-}
 
 function showWeather(w) {
   if (!data) return;

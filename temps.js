@@ -1,11 +1,11 @@
-// 최근 24시간 온도 그래프 (큰 가로 화면에만 있습니다.)
-import { $ } from "./core.js?v=1.4.0";
-import { MIN, clock, getRuns, toKorea } from "./logic.js?v=1.4.0";
+// 최근 24시간 온도 그래프 (아이패드와 PC의 가로 화면에만 있습니다.)
+import { $ } from "./core.js?v=1.5.0";
+import { MIN, clock, getRuns, toKorea } from "./logic.js?v=1.5.0";
 
 const DAY = 1440 * MIN;
 let last = null; // 화면 크기가 바뀌면 다시 그릴 내용
 
-export const hasChart = () => $("temps").offsetParent !== null || matchMedia("(min-width: 1200px) and (min-height: 850px) and (orientation: landscape)").matches;
+export const hasChart = () => $("temps").offsetParent !== null || matchMedia("(min-width: 1000px) and (min-height: 800px) and (orientation: landscape)").matches;
 
 /** temps: [시각, 실내, 난방수] 목록 */
 export function showTemps(temps, logs, readAt) {

@@ -1,5 +1,6 @@
-@font-face { font-family: Icons; src: url(icons.woff2?v=1.4.0) format("woff2"); font-display: block; }
-:root { color-scheme: dark; --text: #F2F5F8; --sub: #CBC1D6; --accent: #FFB27A; --ok: #7BE0B8; --error: #FF9A8C; --manual: #A9CBFF; --dark: #2E1639; }
+@font-face { font-family: Icons; src: url(icons.woff2?v=1.5.0) format("woff2"); font-display: block; }
+/* 모서리: --r1 바깥 카드와 큰 버튼, --r2 안쪽 칸과 작은 버튼, --r3 칸 안에서 고른 조각 */
+:root { --r1: .875rem; --r2: .625rem; --r3: .5rem; color-scheme: dark; --text: #F2F5F8; --sub: #CBC1D6; --accent: #FFB27A; --ok: #7BE0B8; --error: #FF9A8C; --manual: #A9CBFF; --dark: #2E1639; }
 * { box-sizing: border-box; margin: 0; }
 body { word-break: keep-all; overflow-wrap: anywhere; }
 [hidden] { display: none !important; }
@@ -24,7 +25,7 @@ button:focus-visible, input:focus-visible { outline: 0.125rem solid var(--accent
 .grow { flex: 1; min-width: 0; }
 .right { text-align: right; }
 .green { color: var(--ok); } .orange { color: var(--accent); } .error { color: var(--error); }
-.card { background: #ffffff1a; border: 1px solid #ffffff24; border-radius: 1.375rem; padding: 0.5rem 0.6875rem; }
+.card { background: #ffffff1a; border: 1px solid #ffffff24; border-radius: var(--r1); padding: 0.5rem 0.6875rem; }
 
 header { display: flex; align-items: center; gap: 0.625rem; }
 h1 { font-size: 1.0625rem; line-height: 1.3; }
@@ -37,10 +38,10 @@ h1 { font-size: 1.0625rem; line-height: 1.3; }
 .plain { padding: 0.625rem; color: var(--sub); } .plain i { font-size: 1.25rem; }
 
 .button {
-  flex: 1; min-height: 2.5rem; border-radius: 1.375rem; padding: 0.25rem 0.75rem; display: flex; align-items: center; justify-content: center; gap: 0.4375rem;
+  flex: 1; min-height: 2.5rem; border-radius: var(--r1); padding: 0.25rem 0.75rem; display: flex; align-items: center; justify-content: center; gap: 0.4375rem;
   background: #ffffff1f; font-weight: 700; line-height: 1.3;
 }
-.button.small { flex: none; }
+.button.small { flex: none; } .button.small, .card .button, .steprow .button, dialog .button { border-radius: var(--r2); }
 .button.main { background: var(--accent); color: var(--dark); }
 .button.white { background: #fff; color: var(--dark); }
 .button.red { background: #FF6B574D; }
@@ -57,13 +58,13 @@ h1 { font-size: 1.0625rem; line-height: 1.3; }
 .title > b { flex: none; } .title > b.grow { flex: 1; font-size: 0.875rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hint { flex: 1; min-width: 0; font-size: 0.6875rem; color: var(--sub); line-height: 1.3; }
 .hint.ok { color: var(--ok); } .hint.error { color: var(--error); } .hint.changed { color: var(--accent); }
-.badge { display: inline-flex; align-items: center; gap: 0.25rem; border-radius: 0.75rem; padding: 0.125rem 0.625rem; font-size: 0.75rem; font-weight: 700; background: #ffffff26; white-space: nowrap; }
+.badge { display: inline-flex; align-items: center; gap: 0.25rem; border-radius: var(--r3); padding: 0.125rem 0.5rem; font-size: 0.75rem; font-weight: 700; background: #ffffff26; white-space: nowrap; }
 .badge i { font-size: 0.875rem; }
 .badge.schedule { background: #7BE0B833; color: var(--ok); } .badge.quick { background: #FFB27A33; color: var(--accent); }
 .badge.manual { background: #A9CBFF33; color: var(--manual); } .badge.running { background: var(--accent); color: var(--dark); }
 
-.group { display: flex; gap: 0.1875rem; padding: 0.1875rem; border-radius: 1.4375rem; background: #ffffff14; }
-.group button { flex: 1; min-width: 0; min-height: 2.375rem; border-radius: 1.25rem; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 0.375rem; }
+.group { display: flex; gap: 0.1875rem; padding: 0.1875rem; border-radius: var(--r2); background: #ffffff14; }
+.group button { flex: 1; min-width: 0; min-height: 2.375rem; border-radius: var(--r3); font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 0.375rem; }
 .group button:disabled { color: #ffffff80; }
 #modes button.on { background: #fff; color: var(--dark); }
 .tabs button { flex-direction: column; gap: 0; padding: 0.1875rem; font-weight: 400; }
@@ -72,19 +73,28 @@ h1 { font-size: 1.0625rem; line-height: 1.3; }
 .t-room { color: var(--accent); } .t-ondol { color: #FFD27A; } .t-hot { color: #8FC4F5; } .t-heating { color: var(--accent); }
 
 .temp { flex: 1 1 auto; display: flex; flex-direction: column; }
-.control { flex: 1; display: flex; align-items: center; min-height: 8.75rem; }
-.side { width: 5rem; display: flex; flex-direction: column; align-items: center; gap: 0.25rem; }
-.side > span { display: flex; align-items: center; gap: 0.25rem; } .side b { font-size: 1rem; white-space: nowrap; } .side b.cold { font-size: .75rem !important; line-height: 1.375rem; color: #8FC4F5; }
-.round { width: 3.25rem; height: 3.25rem; border-radius: 50%; background: #ffffff24; } .round:disabled { background: #ffffff0d; color: #ffffff59; } .round i { font-size: 1.4375rem; }
-.dial { flex: 1; align-self: stretch; position: relative; display: flex; align-items: center; justify-content: center; }
-.dial svg { position: absolute; inset: 0; width: 100%; height: 100%; max-height: 13.125rem; margin: auto; fill: none; stroke-linecap: round; }
-.dial div { text-align: center; } #dialValue { font-size: 2.125rem; line-height: 1.25; font-weight: 300; } #dialValue.changed { color: var(--accent); }
+.control { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; gap: .3125rem; padding-top: .375rem; }
+.set { display: flex; align-items: center; justify-content: space-between; } .set div { text-align: center; } .set small { line-height: 1.2; }
+#dialValue { white-space: nowrap; font-size: 1.9375rem; line-height: 1.05; font-weight: 300; font-variant-numeric: tabular-nums; } #dialValue.changed { color: var(--accent); }
+.round { width: 3.25rem; height: 2.75rem; border-radius: var(--r2); background: #ffffff24; } .round:disabled { background: #ffffff0d; color: #ffffff59; } .round i { font-size: 1.4375rem; }
+/* 온도 막대: 손잡이 중심이 양 끝에서 --knob의 절반만큼 안쪽까지 움직이므로, 현재 온도 선도 같은 식으로 놓습니다. */
+.slider { --knob: 1.375rem; --bar: .5rem; display: flex; align-items: flex-end; gap: .5rem; } .slider > small { line-height: var(--knob); }
+.slider > div { flex: 1; position: relative; padding-top: .875rem; }
+#range { display: block; width: 100%; height: var(--knob); margin: 0; padding: 0; border: 0; border-radius: var(--r3); background: none; appearance: none; -webkit-appearance: none; cursor: pointer; touch-action: none; position: relative; }
+#range::-webkit-slider-runnable-track { height: var(--bar); border-radius: var(--bar); background: linear-gradient(var(--color), var(--color)) no-repeat 0 / calc(var(--ratio) * (100% - var(--knob)) + var(--knob) / 2) 100% #ffffff33; }
+#range::-moz-range-track { height: var(--bar); border-radius: var(--bar); background: linear-gradient(var(--color), var(--color)) no-repeat 0 / calc(var(--ratio) * (100% - var(--knob)) + var(--knob) / 2) 100% #ffffff33; }
+#range::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: var(--knob); height: var(--knob); margin-top: calc((var(--bar) - var(--knob)) / 2); border: .25rem solid #fff; border-radius: 50%; background: var(--color); }
+#range::-moz-range-thumb { box-sizing: border-box; width: var(--knob); height: var(--knob); border: .25rem solid #fff; border-radius: 50%; background: var(--color); }
+#range:disabled { cursor: default; opacity: .5; }
+#mark, #markText { position: absolute; left: calc(var(--ratio) * (100% - var(--knob)) + var(--knob) / 2); color: var(--ok); }
+#mark { bottom: .125rem; height: calc(var(--knob) - .25rem); width: .1875rem; margin-left: -.09375rem; border-radius: 1rem; background: var(--ok); } #markText { top: 0; line-height: .875rem; font-weight: 700; white-space: nowrap; transform: translateX(calc(var(--ratio) * -100%)); }
+.now { display: grid; grid-template-columns: 1fr 1fr; gap: .25rem; } .now div { display: flex; align-items: center; gap: .25rem; padding: .1875rem .625rem; border-radius: var(--r2); background: #ffffff1a; } .now small { flex: 1; white-space: nowrap; } .now i { font-size: 1rem; } .now b { font-size: .9375rem; white-space: nowrap; } .now b.cold { font-size: .75rem; line-height: 1.3125rem; color: #8FC4F5; }
 
 .schedule { font-size: 0.75rem; } .schedule .title { margin-bottom: 0.1875rem; } #scheduleIcon.on { color: var(--ok); }
 .progress { display: flex; align-items: center; gap: 0.5rem; } .note { display: block; } .note.manual { color: var(--manual); }
 progress { flex: 1; min-width: 0; height: 0.3125rem; appearance: none; -webkit-appearance: none; border: 0; border-radius: 0.1875rem; background: #ffffff33; overflow: hidden; }
 progress::-webkit-progress-bar { background: #ffffff33; } progress::-webkit-progress-value { background: var(--accent); } progress::-moz-progress-bar { background: var(--accent); }
-.step { display: flex; align-items: center; gap: 0.3125rem; padding: 0.125rem 0.4375rem; border-radius: 0.5625rem; color: var(--sub); white-space: nowrap; }
+.step { display: flex; align-items: center; gap: 0.3125rem; padding: 0.125rem 0.4375rem; border-radius: var(--r3); color: var(--sub); white-space: nowrap; }
 .step i { width: 0.875rem; font-size: 0.8125rem; } .step span:nth-of-type(1) { min-width: 5.25rem; } .step span:nth-of-type(2) { margin: 0 0.25rem; }
 .step span:nth-of-type(3) { flex: 1; text-align: right; overflow: hidden; text-overflow: ellipsis; }
 .step.now { background: #ffffff2b; color: #fff; font-weight: 700; }
@@ -92,12 +102,12 @@ dl { display: grid; grid-template-columns: 3.875rem 1fr; gap: 1px 0; margin-top:
 
 /* 가동 시간: 예약 카드의 세 칸과 데이터 화면의 막대 */
 .totals { display: grid; grid-template-columns: 1fr 1fr; gap: .25rem; width: 100%; margin-top: .125rem; line-height: 1.25; white-space: nowrap; } .totals small { font-size: .625rem; }
-.totals > span { display: flex; align-items: center; justify-content: space-between; min-width: 0; padding: .1875rem .625rem; border-radius: .625rem; background: #ffffff1a; }
+.totals > span { display: flex; align-items: center; justify-content: space-between; min-width: 0; padding: .1875rem .625rem; border-radius: var(--r2); background: #ffffff1a; }
 .totals .today { grid-column: 1 / 3; flex-wrap: wrap; } .today > span { display: grid; text-align: left; } #todayExpect { text-align: right; } #todayRun { color: var(--accent); }
 #todayBar { flex: 0 0 100%; height: .25rem; margin: .125rem 0 .0625rem; border-radius: 1rem; background: #ffffff33; overflow: hidden; } #todayBar i { display: block; height: 100%; border-radius: 1rem; background: var(--accent); }
 /* 예약 화면의 예상 가동 시간 */
 .expectline { padding: .125rem 0; font-size: .8125rem; } .expectline b { font-size: 1rem; } .favorite li div { display: flex; gap: .5rem; justify-content: space-between; } .favorite li b { white-space: nowrap; }
-.expect { display: grid; grid-template-columns: 1fr auto; gap: .125rem .75rem; padding: .5rem .75rem; margin-bottom: .5rem; border-radius: .75rem; background: #3E2F49; font-size: .8125rem; } .expect > :nth-child(2n) { text-align: right; } .expect .orange { font-size: 1.0625rem; } .expect small.error { color: #FF9C93; } .expect small.green { color: #7BE0B8; }
+.expect { display: grid; grid-template-columns: 1fr auto; gap: .125rem .75rem; padding: .5rem .75rem; margin-bottom: .5rem; border-radius: var(--r2); background: #3E2F49; font-size: .8125rem; } .expect > :nth-child(2n) { text-align: right; } .expect .orange { font-size: 1.0625rem; } .expect small.error { color: #FF9C93; } .expect small.green { color: #7BE0B8; }
 #runsPeriod .group button { padding: 0 .875rem; min-height: 1.875rem; font-size: .75rem; } #runsTotal { font-size: 1.375rem; font-weight: 700; line-height: 1.3; }
 .bars { display: flex; gap: .375rem; } .bars.month { gap: .125rem; } .bars button { flex: 1; min-width: 0; } .bars button > small { height: 1.125rem; margin-top: .25rem; overflow: visible; white-space: nowrap; display: flex; justify-content: center; }
 .bars span { height: 9rem; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; border-bottom: 1px solid #ffffff40; } .bars i { flex: none; width: 100%; max-width: 2.25rem; max-height: calc(100% - 1.125rem); border-radius: .25rem .25rem 0 0; background: #FFB27A99; }
@@ -105,10 +115,10 @@ dl { display: grid; grid-template-columns: 3.875rem 1fr; gap: 1px 0; margin-top:
 
 #login { justify-content: center; } .login { padding: 1.5rem 1.25rem; display: flex; flex-direction: column; gap: 0.875rem; } .login h1 { font-size: 1.5rem; } .login h1 small { display: inline; font-size: 0.75rem; font-weight: 400; }
 .sub { color: var(--sub); font-size: 0.875rem; } .login label { font-size: 0.8125rem; color: var(--sub); }
-input { display: block; width: 100%; margin-top: 0.3125rem; padding: 0.75rem 0.875rem; font: 1rem/1.3 inherit; font-family: inherit; color: var(--text); background: #ffffff1a; border: 1px solid #ffffff33; border-radius: 0.875rem; }
-.login .error { font-size: 0.875rem; } .login .error:empty { display: none; } .login .button { min-height: 3.125rem; border-radius: 1.5625rem; font-size: 0.9375rem; }
+input { display: block; width: 100%; margin-top: 0.3125rem; padding: 0.75rem 0.875rem; font: 1rem/1.3 inherit; font-family: inherit; color: var(--text); background: #ffffff1a; border: 1px solid #ffffff33; border-radius: var(--r2); }
+.login .error { font-size: 0.875rem; } .login .error:empty { display: none; } .login .button { min-height: 3.125rem; font-size: 0.9375rem; }
 
-dialog { margin: auto; width: min(21.25rem, calc(100% - 2.5rem)); border: 1px solid #ffffff33; border-radius: 1.5rem; padding: 1.25rem; color: var(--text); background: #3B2549; }
+dialog { margin: auto; width: min(21.25rem, calc(100% - 2.5rem)); border: 1px solid #ffffff33; border-radius: var(--r1); padding: 1.25rem; color: var(--text); background: #3B2549; }
 dialog::backdrop { background: #0009; } dialog h2 { font-size: 1.0625rem; } dialog p { margin: 0.625rem 0 1.125rem; font-size: 0.875rem; line-height: 1.5; white-space: pre-line; color: #E6DEEC; } dialog .button { min-height: 2.875rem; font-size: 0.875rem; }
 
 /* 예약, 기록, 데이터 화면 */
@@ -125,13 +135,13 @@ footer { position: sticky; bottom: 0; margin: 0 -0.875rem calc(-0.5rem - env(saf
 ol { padding-left: 1.125rem; font-size: 0.75rem; line-height: 1.6; } .card p { margin-top: 0.1875rem; color: var(--text); } .card p.error { color: var(--error); }
 .switch { appearance: none; -webkit-appearance: none; flex: none; width: 3rem; height: 1.75rem; margin: 0; padding: 0; border: 0; border-radius: 0.875rem; background: #ffffff33; position: relative; cursor: pointer; transition: background .15s; }
 .switch::before { content: ""; position: absolute; left: 0.1875rem; top: 0.1875rem; width: 1.375rem; height: 1.375rem; border-radius: 50%; background: #fff; transition: left .15s; } .switch:checked { background: var(--accent); } .switch:checked::before { left: 1.4375rem; } .switch:disabled { opacity: .5; }
-.steprow { display: flex; align-items: center; justify-content: space-between; border-radius: 1.625rem; padding: 0.375rem 0.5rem; } .steprow div { text-align: center; } .steprow b { font-size: 1.1875rem; line-height: 1.3; } .steprow .round { width: 2.875rem; height: 2.875rem; }
-.timeline { position: relative; height: 1.625rem; border-radius: 0.5rem; overflow: hidden; background: #ffffff1f; } .timeline span, .timeline hr { position: absolute; top: 0; bottom: 0; } .timeline .ondol { background: #FFD27A; } .timeline .room { background: #FF8A5C; } .timeline hr { margin: 0; border: 0; width: 1px; background: #0006; }
+.steprow { display: flex; align-items: center; justify-content: space-between; padding: 0.375rem 0.5rem; } .steprow div { text-align: center; } .steprow b { font-size: 1.1875rem; line-height: 1.3; } .steprow .round { width: 2.875rem; height: 2.875rem; }
+.timeline { position: relative; height: 1.625rem; border-radius: var(--r2); overflow: hidden; background: #ffffff1f; } .timeline span, .timeline hr { position: absolute; top: 0; bottom: 0; } .timeline .ondol { background: #FFD27A; } .timeline .room { background: #FF8A5C; } .timeline hr { margin: 0; border: 0; width: 1px; background: #0006; }
 .hours { display: flex; justify-content: space-between; margin-top: -0.3125rem; }
-.stepcard { display: block; width: 100%; text-align: left; border-radius: 1.125rem; padding: 0.625rem 0.875rem; line-height: 1.5; } .stepcard.ondol { background: #E0A72E4d; } .stepcard.room { background: #FF7A3D4d; } .stepcard span { display: block; }
-.days { display: flex; gap: 0.3125rem; } .days button { flex: 1; height: 2.625rem; border-radius: 1.3125rem; background: #ffffff1f; font-weight: 700; } .days button.on { background: #fff; color: var(--dark); }
+.stepcard { display: block; width: 100%; text-align: left; border-radius: var(--r1); padding: 0.625rem 0.875rem; line-height: 1.5; } .stepcard.ondol { background: #E0A72E4d; } .stepcard.room { background: #FF7A3D4d; } .stepcard span { display: block; }
+.days { display: flex; gap: 0.3125rem; } .days button { flex: 1; height: 2.625rem; border-radius: var(--r2); background: #ffffff1f; font-weight: 700; } .days button.on { background: #fff; color: var(--dark); }
 .times { justify-content: space-between; } .time { display: flex; align-items: center; gap: 0.25rem; font-size: 1rem; } .time small { margin-right: 0.1875rem; }
-select { font: 1.0625rem/1.2 inherit; font-family: inherit; color: var(--text); background: #ffffff1f; border: 0; border-radius: 0.75rem; padding: 0.625rem 0.375rem; min-width: 3.25rem; appearance: none; -webkit-appearance: none; text-align: center; text-align-last: center; } option { color: #000; background: #fff; }
+select { font: 1.0625rem/1.2 inherit; font-family: inherit; color: var(--text); background: #ffffff1f; border: 0; border-radius: var(--r2); padding: 0.625rem 0.375rem; min-width: 3.25rem; appearance: none; -webkit-appearance: none; text-align: center; text-align-last: center; } option { color: #000; background: #fff; }
 #favorite header input { margin: 0; font-weight: 700; }
 ul { list-style: none; padding: 0; } li { overflow-wrap: anywhere; } .logs li, #fuelList li { display: flex; align-items: baseline; gap: 0.5rem; padding: 0.5625rem 0.125rem; border-bottom: 1px solid #ffffff1a; } #fuelList li { align-items: center; padding: 0.125rem; } .logs i { font-size: 0.875rem; align-self: center; } .logs span:first-child { color: var(--sub); } .direct { color: var(--manual); width: 1.75rem; } .auto { color: #FFD27A; width: 1.75rem; }
 .block { display: flex; flex-direction: column; gap: 0.5rem; } .fields { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 0.375rem; } .fields input { margin: 0; padding: 0.625rem 0.5rem; min-width: 0; }
@@ -140,11 +150,10 @@ ul { list-style: none; padding: 0; } li { overflow-wrap: anywhere; } .logs li, #
 @media (max-width: 699px) { #home header { gap: .25rem; } #home h1 { font-size: 1rem; } .name { gap: .3125rem; } .name .online { font-size: .6875rem; } #power { padding: .25rem .625rem; } #logout { padding: .625rem .375rem; } }
 @media (min-width: 700px) { .name { gap: .625rem; } .name small { font-size: .75rem; } .name .online { font-size: .875rem; } }
 @media (max-width: 349px) { .name small { display: none; } }
-/* 휴대폰: 다이얼 아래의 빈 곳을 줄여 한 화면에 맞춥니다. */
-@media (max-width: 699px) { .control { margin-bottom: -.875rem; } }
-@media (max-width: 699px) and (max-height: 760px) { #home { gap: .25rem; } .control { min-height: 6.8125rem; } #dialValue { font-size: 1.875rem; } }
+/* 키가 작은 휴대폰: 간격을 줄여 한 화면에 맞춥니다. */
+@media (max-width: 699px) and (max-height: 760px) { #home { gap: .25rem; } #dialTitle { display: none; } .control { gap: .125rem; padding-top: .0625rem; } .round { height: 2.125rem; } #dialValue { font-size: 1.75rem; } .slider { --knob: 1.25rem; } .now div { padding: 0 .625rem; } }
 /* 작은 휴대폰 */
-@media (max-width: 379px) { #start, #stop { font-size: 0.625rem; padding: 0.25rem 0.375rem; } #start { flex: 1.7; } #stop { flex: 1; } #dialValue { font-size: 1.875rem; } .side { width: 4.625rem; } .fields { grid-template-columns: 1fr 1fr; } #fuelDate { grid-column: 1 / 3; } #menu .button { gap: 0.25rem; } }
+@media (max-width: 379px) { #start, #stop { font-size: 0.625rem; padding: 0.25rem 0.375rem; } #start { flex: 1.7; } #stop { flex: 1; } .now div { padding-left: .5rem; padding-right: .5rem; } .fields { grid-template-columns: 1fr 1fr; } #fuelDate { grid-column: 1 / 3; } #menu .button { gap: 0.25rem; } }
 ::placeholder { color: #CBC1D6B3; opacity: 1; } .logs li > span:nth-child(-n+2) { flex: none; }
 
 .part { display: flex; flex-direction: column; gap: .5625rem; min-width: 0; }
@@ -159,7 +168,11 @@ ul { list-style: none; padding: 0; } li { overflow-wrap: anywhere; } .logs li, #
   footer .actions { max-width: 40rem; margin: auto; }
   .card { padding: .75rem 1rem; } .weather { padding: .5rem 1.125rem; } .steprow { padding: .375rem .5rem; }
   .schedule { font-size: .8125rem; } .schedule .step { padding: .25rem .5rem; } dl { gap: .25rem 0; margin-top: .5rem; grid-template-columns: 5rem 1fr; }
-  .dial svg { max-height: 18rem; } #dialValue { font-size: 2.75rem; } .side { width: 6rem; } .round { width: 3.75rem; height: 3.75rem; }
+  /* 온도 조절은 남는 높이에 맞춰 커집니다. */
+  .control { container-type: size; min-height: 11rem; } .set { width: min(100%, 40rem); margin: 0 auto; }
+  #dialValue { font-size: clamp(2.25rem, min(24cqh, 17cqw), 5.5rem); } #dialTitle { font-size: clamp(.6875rem, 5cqh, 1rem); } .round { width: clamp(3.5rem, min(30cqh, 22cqw), 7rem); height: clamp(3rem, 23cqh, 5rem); }
+  .slider { --knob: clamp(1.5rem, 10cqh, 2.125rem); --bar: clamp(.5rem, 4cqh, .875rem); } .slider small { font-size: .8125rem; }
+  .now { gap: .5rem; } .now div { padding: clamp(.25rem, 3cqh, .75rem) .75rem; } .now small { font-size: .75rem; } .now b { font-size: 1.125rem; } .now b.cold { font-size: .9375rem; }
   .login { width: 26rem; margin: auto; }
   /* 첫 화면 */
   #home { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto 1fr auto auto auto; }
@@ -189,22 +202,10 @@ ul { list-style: none; padding: 0; } li { overflow-wrap: anywhere; } .logs li, #
   .schedule { grid-area: 2 / 2 / 5 / 3; font-size: .875rem; } .recent { display: block; grid-area: 5 / 2; } #quick { grid-area: 6 / 2; } #menu, #confirm { grid-area: 7 / 2; }
 }
 @media (min-width: 700px) and (min-height: 600px) and (orientation: landscape) {
-  /* 다이얼은 카드의 남는 자리에 맞춰 커집니다. */
-  .control { container-type: size; flex-wrap: wrap; justify-content: space-between; align-content: space-evenly; } .dial svg { max-height: none; } .dial { pointer-events: none; height: 100cqh; }
   /* 최근 기록은 들어가는 줄만 보여 줍니다. (넘치는 줄은 옆 칸으로 밀려 가려집니다.) */
   .recent { flex-direction: column; display: flex; } .recent ul { flex: 1; min-height: 0; display: flex; flex-flow: column wrap; align-content: flex-start; overflow: hidden; }
   .recent li { width: 100%; font-variant-numeric: tabular-nums; } .recent li > span:first-child { min-width: 5.25rem; } .recent li > .grow { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
-/* 카드가 세로로 길면 다이얼을 카드 폭만큼 키우고, 내리기/올리기는 다이얼 아래 양쪽에 둡니다. */
-@container (max-aspect-ratio: 5/4) {
-  .dial, .side { --size: min(100cqw, (100cqh - 7.5rem) / .86, 40rem); }
-  .dial { flex: none; order: -1; width: 100%; height: calc(var(--size) * .86); display: block; }
-  .dial svg { inset: 0 auto auto 50%; width: var(--size); height: var(--size); margin: 0 0 0 calc(var(--size) / -2); }
-  .dial div { position: absolute; left: 0; right: 0; top: calc(var(--size) * .5); transform: translateY(-50%); }
-  #dialValue { font-size: calc(var(--size) * .17); } #dialTitle { font-size: .875rem; }
-  .side { width: 7rem; --gap: max(0rem, (100cqw - var(--size)) / 4); } .side:first-child { margin-left: var(--gap); } .side:last-child { margin-right: var(--gap); } .side .round { width: 4rem; height: 4rem; } .side small { font-size: .8125rem; } .side b { white-space: nowrap; font-size: 1.25rem; }
-}
-
 /* ==================== PC ==================== */
 @media (min-width: 1200px) and (orientation: landscape) {
   html { font-size: 17px; }
@@ -213,7 +214,7 @@ ul { list-style: none; padding: 0; } li { overflow-wrap: anywhere; } .logs li, #
     position: fixed; inset: 0 auto 0 0; width: 10.5rem; padding: calc(1.25rem + env(safe-area-inset-top)) .75rem calc(1.25rem + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: .375rem; background: #12101F8c; border-right: 1px solid #ffffff1f;
   }
   #nav h1 { padding: 0 .75rem 1rem; font-size: 1.25rem; }
-  #nav button { display: flex; align-items: center; gap: .75rem; padding: .75rem; border-radius: 1rem; font-size: .9375rem; font-weight: 700; color: var(--sub); text-align: left; } #nav i { font-size: 1.25rem; }
+  #nav button { display: flex; align-items: center; gap: .75rem; padding: .75rem; border-radius: var(--r2); font-size: .9375rem; font-weight: 700; color: var(--sub); text-align: left; } #nav i { font-size: 1.25rem; }
   #navLogout { margin-top: auto; }
   [data-page="home"] #navHome, [data-page="schedule"] #navSchedule, [data-page="favorite"] #navSchedule, [data-page="step"] #navSchedule, [data-page="log"] #navLog, [data-page="data"] #navData { background: #ffffff26; color: #fff !important; }
   .page { max-width: 80rem; padding: calc(1.25rem + env(safe-area-inset-top)) 1.5rem calc(1.25rem + env(safe-area-inset-bottom)); gap: .75rem; }
@@ -224,9 +225,9 @@ ul { list-style: none; padding: 0; } li { overflow-wrap: anywhere; } .logs li, #
   [data-back], #logout, #menu, #nav .version { display: none; } #home:not(:has(#confirm:not([hidden]))) #quick { grid-row: 6 / 8; } #refreshTop { display: flex; }
   #log { max-width: 56rem; } #favorite, #step { max-width: 68rem; }
 }
-/* 최근 24시간 온도: 다이얼을 줄여도 충분히 큰 화면에만 */
-@media (min-width: 1200px) and (min-height: 850px) and (orientation: landscape) {
-  .temps { display: flex; flex-direction: column; height: 26dvh; padding-top: .75rem; border-top: 1px solid #ffffff24; } .temps .title { margin-bottom: .25rem; }
+/* 최근 24시간 온도: 온도 조절이 좁아지지 않는 가로 화면에만 */
+@media (min-width: 1000px) and (min-height: 800px) and (orientation: landscape) {
+  .temps { display: flex; flex-direction: column; height: 27dvh; margin-top: .75rem; padding-top: .625rem; border-top: 1px solid #ffffff24; } .temps .title { margin-bottom: .25rem; }
   .temps svg { flex: 1; min-height: 0; width: 100%; fill: none; }
 }
 @media (min-width: 1800px) and (min-height: 1000px) and (orientation: landscape) { html { font-size: 20px; } }

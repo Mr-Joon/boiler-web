@@ -15,8 +15,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=1.4.0">
-<script type="module" src="app.js?v=1.4.0"></script>
+<link rel="stylesheet" href="style.css?v=1.5.0">
+<script type="module" src="app.js?v=1.5.0"></script>
 </head>
 <body>
 <noscript>자바스크립트를 켜 주세요.</noscript>
@@ -76,11 +76,19 @@
       <button data-tab="heating"><span><i data-icon="heating"></i><span>난방수</span></span><b>--</b></button>
     </div>
     <div class="control">
-      <div class="side"><button id="minus" class="round" aria-label="온도 내리기"><i data-icon="minus"></i></button><small>현재 실내</small><span><i data-icon="home" class="green"></i><b id="roomNow">--</b></span></div>
-      <div class="dial"><svg id="dial" viewBox="0 0 160 160" aria-hidden="true"></svg><div><span id="dialValue">--</span><small id="dialTitle">설정</small></div></div>
-      <div class="side"><button id="plus" class="round" aria-label="온도 올리기"><i data-icon="plus"></i></button><small>현재 난방수</small><span><i data-icon="water" class="orange"></i><b id="heatingNow">--</b></span></div>
+      <div class="set">
+        <button id="minus" class="round" aria-label="온도 내리기"><i data-icon="minus"></i></button>
+        <div><span id="dialValue">--</span><small id="dialTitle">설정</small></div>
+        <button id="plus" class="round" aria-label="온도 올리기"><i data-icon="plus"></i></button>
+      </div>
+      <!-- 설정 온도(손잡이)와 현재 온도(초록 선)를 한 줄에서 비교합니다. -->
+      <div class="slider"><small id="rangeMin"></small><div><span id="mark" hidden></span><small id="markText" hidden></small><input id="range" type="range" step="1" aria-label="설정 온도"></div><small id="rangeMax"></small></div>
+      <div class="now">
+        <div><small>현재 실내</small><i data-icon="home" class="green"></i><b id="roomNow">--</b></div>
+        <div><small>현재 난방수</small><i data-icon="water" class="orange"></i><b id="heatingNow">--</b></div>
+      </div>
     </div>
-    <!-- 큰 가로 화면(12.9인치 아이패드, PC)에서만 보입니다. -->
+    <!-- 가로 화면(아이패드, PC)에서만 보입니다. -->
     <div class="temps" id="temps"><div class="title"><b>최근 24시간</b><span class="hint">밝은 띠는 가동 시간</span><small id="tempsRange"></small></div><svg id="tempsChart" role="img" aria-label="최근 24시간 실내와 난방수 온도 그래프"></svg></div>
   </section>
 
