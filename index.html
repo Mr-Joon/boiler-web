@@ -15,8 +15,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=1.8.0">
-<script type="module" src="app.js?v=1.8.0"></script>
+<link rel="stylesheet" href="style.css?v=1.9.0">
+<script type="module" src="app.js?v=1.9.0"></script>
 </head>
 <body>
 <noscript>자바스크립트를 켜 주세요.</noscript>
@@ -40,6 +40,7 @@
   <button id="navSchedule"><i data-icon="schedule"></i>예약</button>
   <button id="navLog"><i data-icon="history"></i>기록</button>
   <button id="navData"><i data-icon="data"></i>데이터</button>
+  <button id="navSettings"><i data-icon="settings"></i>설정</button>
   <button id="navLogout"><i data-icon="logout"></i>로그아웃</button>
 </nav>
 
@@ -47,7 +48,7 @@
 <main id="home" class="page" hidden>
   <header>
     <div class="grow name"><h1>보일러 제어</h1><small id="version"></small><button id="updateBadge" class="badge running" hidden>업데이트</button><div id="online" class="online">확인 중</div></div>
-    <button id="logout" class="plain" aria-label="로그아웃"><i data-icon="logout"></i></button>
+    <button id="openSettings" class="plain" aria-label="설정"><i data-icon="settings"></i></button>
     <button id="refreshTop" class="button small"><i data-icon="refresh"></i>조회</button>
     <button id="power" class="button small"><i data-icon="power"></i><span>전원</span></button>
   </header>
@@ -87,7 +88,7 @@
         <button id="plus" class="round" aria-label="온도 올리기"><i data-icon="plus"></i></button>
       </div>
       <!-- 설정 온도(손잡이)와 현재 온도(초록 선)를 한 줄에서 비교합니다. -->
-      <div class="slider"><small id="rangeMin"></small><div><span id="mark" hidden></span><small id="markText" hidden></small><input id="range" type="range" step="1" aria-label="설정 온도"></div><small id="rangeMax"></small></div>
+      <div class="slider"><small id="rangeMin"></small><div><span id="mark" hidden></span><small id="markText" hidden></small><input id="range" class="range" type="range" step="1" aria-label="설정 온도"></div><small id="rangeMax"></small></div>
       <div class="now">
         <div><small>현재 실내</small><i data-icon="home" class="green"></i><b id="roomNow">--</b></div>
         <div><small>현재 난방수</small><i data-icon="water" class="orange"></i><b id="heatingNow">--</b></div>
@@ -166,6 +167,17 @@
       <ul id="fuelList"></ul></section>
   </div>
   <footer><p id="dataMessage" class="message" role="status"></p></footer>
+</main>
+
+<!-- 설정 -->
+<main id="settings" class="page" hidden>
+  <header><button class="button small" data-back><i data-icon="back"></i>뒤로</button><h1 class="grow">설정</h1></header>
+  <div class="body">
+    <p class="small">온도 상한 · 이 온도까지만 고르고 예약할 수 있습니다. 앱과 웹에 함께 적용되며, 조절기와 귀뚜라미 앱에서 직접 바꾸는 온도는 막지 않습니다.</p>
+    <div id="limits"></div>
+    <button id="logout" class="button"><i data-icon="logout"></i>로그아웃</button>
+  </div>
+  <footer><p id="settingsMessage" class="message" role="status"></p><div class="actions"><button id="settingsAdvice" class="button">권장값으로</button><button id="settingsSave" class="button main wide"><i data-icon="save"></i>저장</button></div></footer>
 </main>
 
 <dialog id="ask"><form method="dialog"><h2></h2><p></p><div class="actions"><button class="button" value="no">취소</button><button class="button main" value="yes"></button></div></form></dialog>

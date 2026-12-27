@@ -1,6 +1,6 @@
 // 기록 화면과 난방 데이터 화면
-import { $, ask, button, choose, el, iconEl, open, send, temp } from "./core.js?v=1.8.0";
-import { DAY_NAMES, clock, dateOf, lengthText, minuteText, shortTime, toKorea } from "./logic.js?v=1.8.0";
+import { $, ask, button, choose, el, iconEl, open, send, temp } from "./core.js?v=1.9.0";
+import { DAY_NAMES, clock, dateOf, lengthText, minuteText, shortTime, toKorea } from "./logic.js?v=1.9.0";
 
 // ==================== 기록 ====================
 const KEEP_DAYS = 90; // 서버의 보관 기간

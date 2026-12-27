@@ -1,13 +1,15 @@
 // 예약 화면: 즐겨찾기 목록 → 즐겨찾기 편집 → 단계 편집. 저장을 눌러야 서버에 적용됩니다.
-import { $, ask, button, choose, close, el, icon, open, send, stepRow, temp, toggle } from "./core.js?v=1.8.0";
+import { $, ask, button, choose, close, el, icon, open, send, stepRow, temp, toggle } from "./core.js?v=1.9.0";
+import { ITEMS, maxStop, setLimits } from "./settings.js?v=1.9.0";
 import {
   DAY_NAMES, MAX_NAME, MAX_STEPS, afterText, checkFavorite, checkSchedule, conflictsOf, dayExpect, daysText, describe, favoriteDays, fillName, fullRepeatText, getHandovers, isRepeat,
   lengthText, minuteText, setEnd, shortTime, stepMinutes, stepRuns, stepTimeText, summaryText, toKorea, weekExpect,
-} from "./logic.js?v=1.8.0";
+} from "./logic.js?v=1.9.0";
 
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 const byStart = (steps) => [...steps].sort((a, b) => a.start - b.start);
-const RANGE = { room: [10, 30], ondol: [45, 65], heating: [45, 65], stop: [10, 25] };
+/** 우리 집 상한 안으로 맞춥니다. */
+const fit = (key, v) => clamp(v, ITEMS[key].min, ITEMS[key].max), fitStop = (v) => clamp(v, 10, maxStop());
 const newStep = (stopTemp) => ({ days: [0, 1, 2, 3, 4, 5, 6], start: 360, end: 1320, mode: "ondol", temp: 50, heatingTemp: null, run: 20, pause: 60, every: false, waitFirst: false, stopTemp });
 
 /** 하루 24시간의 가동 시간. 자정을 넘긴 부분은 왼쪽에 이어서 그립니다. */
@@ -64,6 +66,7 @@ async function work(before, body, after) {
   show();
   try {
     saved = await send(body);
+    setLimits(saved.limits);
     schedule = structuredClone(saved);
     changed = false;
     say(after(), "ok");
@@ -84,6 +87,7 @@ async function load() {
   show();
   try {
     saved = await send({ action: "get" });
+    setLimits(saved.limits);
     schedule = structuredClone(saved);
     changed = false;
     say("");
@@ -180,7 +184,7 @@ function show() {
     button("새 예약", "plus", addFavorite, "", busy || schedule.favorites.length >= 20),
     ...(handovers.length ? [el("p", { className: "small green lines", textContent: `자동 전환\n${handovers.join("\n")}` })] : []),
     stepRow("새 단계의 기본 멈춤 온도", temp(schedule.stopTemp), (step) => {
-      const value = clamp(schedule.stopTemp + step, ...RANGE.stop);
+      const value = fitStop(schedule.stopTemp + step);
       if (busy || value === schedule.stopTemp) return;
       schedule.stopTemp = value;
       mark();
@@ -273,7 +277,7 @@ function openStep(b, isNew, others, done) {
   const setRepeat = (run, pause, every) => set({ run, pause, every, waitFirst: run ? b.waitFirst : false });
 
   const draw = () => {
-    const runs = stepRuns(b), repeat = isRepeat(b), [min, max] = RANGE[b.mode];
+    const runs = stepRuns(b), repeat = isRepeat(b);
     // 저장하기 전에 가동 시간이 얼마나 달라지는지 바로 보여 줍니다.
     const day = dayExpect([...others, b]), diff = day.minutes - past;
     $("stepExpect").replaceChildren(
@@ -297,12 +301,12 @@ function openStep(b, isNew, others, done) {
     ];
     const parts = [
       el("small", { textContent: "모드" }),
-      choose([["room", "실내난방", "room"], ["ondol", "온돌", "ondol"]], b.mode, (mode) => mode !== b.mode && set({ mode, temp: mode === "ondol" ? 50 : 22, heatingTemp: null })),
-      stepRow(b.mode === "ondol" ? "온돌 온도" : "실내 온도", temp(b.temp), (step) => set({ temp: clamp(b.temp + step, min, max) })),
+      choose([["room", "실내난방", "room"], ["ondol", "온돌", "ondol"]], b.mode, (mode) => mode !== b.mode && set({ mode, temp: fit(mode, mode === "ondol" ? 50 : 22), heatingTemp: null })),
+      stepRow(b.mode === "ondol" ? "온돌 온도" : "실내 온도", temp(b.temp), (step) => set({ temp: fit(b.mode, b.temp + step) })),
     ];
     if (b.mode === "room") {
       parts.push(el("div", { className: "line" }, el("span", { className: "grow", textContent: "난방수 온도도 바꾸기" }), toggle(b.heatingTemp != null, "난방수 온도도 바꾸기", (on) => set({ heatingTemp: on ? 50 : null }))));
-      if (b.heatingTemp != null) parts.push(stepRow("난방수 온도", temp(b.heatingTemp), (step) => set({ heatingTemp: clamp(b.heatingTemp + step, ...RANGE.heating) })));
+      if (b.heatingTemp != null) parts.push(stepRow("난방수 온도", temp(b.heatingTemp), (step) => set({ heatingTemp: fit("heating", b.heatingTemp + step) })));
     }
     const way = !repeat ? "always" : b.every ? "every" : "repeat";
     parts.push(el("small", { textContent: "작동 방식" }), choose([["always", "계속"], ["repeat", "작동/멈춤"], ["every", "몇 시간마다"]], way, (key) => {
@@ -320,7 +324,7 @@ function openStep(b, isNew, others, done) {
         choose([[false, "바로 작동"], [true, "멈춤부터"]], !!b.waitFirst, (waitFirst) => set({ waitFirst })),
         el("p", { className: "small", textContent: `작동 시각: ${runs.slice(0, 8).map(([s]) => minuteText(s % 1440)).join(", ")}${runs.length > 8 ? " …" : ""}` }));
     }
-    parts.push(stepRow("멈춤 때 실내난방 온도", temp(b.stopTemp ?? 15), (step) => set({ stopTemp: clamp((b.stopTemp ?? 15) + step, ...RANGE.stop) })));
+    parts.push(stepRow("멈춤 때 실내난방 온도", temp(b.stopTemp ?? 15), (step) => set({ stopTemp: fitStop((b.stopTemp ?? 15) + step) })));
     $("stepBody").replaceChildren(el("div", { className: "part" }, ...when), el("div", { className: "part" }, ...parts)); // 넓은 화면에서는 두 줄
   };
   draw();

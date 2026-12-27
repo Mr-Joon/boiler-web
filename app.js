@@ -1,18 +1,14 @@
 // 로그인과 첫 화면
-import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.8.0";
-import { AWAY, OFF, ONDOL, ROOM, clock, getAlert, getCard, getHeat, getLastRun, getOperation, getRemaining, getTotals, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.8.0";
-import { logRow, openData, openLog } from "./records.js?v=1.8.0";
-import { hasChart, showTemps } from "./temps.js?v=1.8.0";
-import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.8.0";
-import { checkUpdate } from "./update.js?v=1.8.0";
+import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.9.0";
+import { AWAY, OFF, ONDOL, ROOM, clock, getAlert, getCard, getHeat, getLastRun, getOperation, getRemaining, getTotals, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.9.0";
+import { logRow, openData, openLog } from "./records.js?v=1.9.0";
+import { hasChart, showTemps } from "./temps.js?v=1.9.0";
+import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.9.0";
+import { ITEMS, openSettings, setLimits, whenSettingsClosed } from "./settings.js?v=1.9.0";
+import { checkUpdate } from "./update.js?v=1.9.0";
 
 const REFRESH = 60_000; // 화면이 보일 때 1분마다 조회
 
-// 온도를 정할 수 있는 항목. 서버도 같은 범위로 다시 검사합니다.
-const ITEMS = {
-  room: { name: "실내 온도", min: 10, max: 30, color: "#FFB27A" }, ondol: { name: "온돌 온도", min: 45, max: 65, color: "#FFD27A" },
-  hot: { name: "온수 온도", min: 35, max: 50, color: "#8FC4F5" }, heating: { name: "난방수 온도", min: 45, max: 65, color: "#FFB27A" },
-};
 const MODE_NAMES = { [OFF]: "꺼짐", [ROOM]: "실내난방", [ONDOL]: "온돌", [AWAY]: "외출", "0105": "목욕", "0107": "24시간 예약", "0108": "반복 예약", "0114": "온수전용" };
 
 const round = (v) => Math.round(v) + 0; // "-0℃"로 보이지 않게 합니다.
@@ -60,6 +56,7 @@ async function refresh({ byUser = false, keepMessage = false } = {}) {
     if (isOld()) return;
     next.temps ??= data?.temps; // 그래프를 읽지 못했으면 이전 그래프를 둡니다.
     data = next;
+    setLimits(next.limits);
     fails = 0;
     if (!keepMessage) say("");
   } catch (e) {
@@ -78,6 +75,7 @@ async function command(body, before) {
     say(before);
     const result = await send(body);
     data = { ...data, ...result };
+    setLimits(result.limits);
     done = result.text ? `${result.text} 확인됨` : body.action === "start" ? "시작했습니다" : "모두 정지했습니다";
     say(`${done} · 조절기 화면도 확인해 주세요`, "ok");
   });
@@ -227,6 +225,8 @@ $("navSchedule").onclick = go(openSchedule);
 $("navLog").onclick = go(openLog);
 const openRuns = (period) => go(() => openData(data && getTotals(data.days, data.logs, toKorea(Date.now())), period));
 $("navData").onclick = openRuns("week");
+$("openSettings").onclick = $("navSettings").onclick = go(openSettings);
+whenSettingsClosed(() => refresh());
 $("openSchedule").onclick = $("scheduleCard").onclick = go(openSchedule);
 $("openLog").onclick = $("recent").onclick = go(openLog);
 $("openData").onclick = openRuns("week");
