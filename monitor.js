@@ -1,10 +1,10 @@
 // 모니터 화면: 패드나 PC를 가로로 켜 두고 보기만 합니다. 보일러에 명령을 보내지 않습니다.
-import { $, choose, close, current, el, icon, iconEl, open, send, temp } from "./core.js?v=1.12.0";
+import { $, choose, close, current, el, icon, iconEl, open, send, temp } from "./core.js?v=1.12.1";
 import {
   AWAY, DAY_NAMES, MIN, OFF, ONDOL, ROOM, clock, feelsLike, getAlert, getCard, getFails, getLines, getNows, getOperation, getRemaining, getRuns, getStages, getToday, getTotals, getTrack, getTrend,
   lengthText, stageName, startOfDay, toKorea, waterChange, weatherLook, windName,
-} from "./logic.js?v=1.12.0";
-import { awakeText, canAwake, isAwake } from "./awake.js?v=1.12.0";
+} from "./logic.js?v=1.12.1";
+import { awakeText, canAwake, isAwake } from "./awake.js?v=1.12.1";
 
 const DAY = 1440 * MIN, HOUR = 60 * MIN;
 const MODES = { [OFF]: "꺼짐", [ROOM]: "실내난방", [ONDOL]: "온돌", [AWAY]: "외출", "0105": "목욕", "0107": "24시간 예약", "0108": "반복 예약", "0114": "온수전용" };
@@ -91,20 +91,24 @@ function drawStages(now) {
     el("small", { className: "grow right", textContent: coming ? `다음 ${clock(coming.start)} ${stageName(coming)} · ${coming.end === null ? "계속" : lengthText(Math.round((coming.end - coming.start) / MIN))}` : "" }));
   const strip = el("div", { className: "strip" }), section = el("section", { className: `card track${auto ? "" : " idle"}` }, head, strip);
   $("mStages").replaceChildren(box, section);
-  drawStrip(strip, getTrack(schedule, now), now);
+  const known = x && auto && s.online && !alert?.failing; // 예약대로 움직일 때만 "지금" 옆에 내용을 적습니다.
+  drawStrip(strip, getTrack(schedule, now), now, known ? ["지금", stageName(x), left && `${left} 남음`].filter(Boolean).join(" · ") : "지금");
 }
 
 /** 가동과 멈춤을 시간 비율대로 놓고 지금 위치를 표시합니다. 좁아서 온도가 들어가지 않는 칸은 시각 옆에 적습니다. */
-function drawStrip(strip, track, now) {
+function drawStrip(strip, track, now, pinText) {
   if (!track) return strip.append(el("p", { textContent: "앞으로 예정된 가동이 없습니다" }));
   const { from, to, items } = track, W = strip.clientWidth, font = parseFloat(getComputedStyle(strip).fontSize), x = (t) => (Math.min(to, Math.max(from, t)) - from) / (to - from) * W;
   const bar = el("div", { className: "bar" }), put = (node, left, width) => { node.style.left = `${left}px`; if (width != null) node.style.width = `${width}px`; return node; };
   const marks = [], here = x(now);
+  let short = false; // 지금 칸이 좁으면 선을 짧게 그려 글자를 가리지 않게 합니다.
   // "지금" 선이 글자를 가리지 않게, 선이 지나는 칸은 더 넓은 쪽에 글자를 놓습니다.
   const free = (a, w) => here <= a || here >= a + w ? [a, w] : here - a > a + w - here ? [a, here - a - font * .3] : [here + font * .3, a + w - here - font * .3];
   items.forEach((r, i) => {
-    const a = x(r.start), w = Math.max(3, x(r.end) - a - 1), text = `${r.step.temp}℃`, [ta, tw] = free(a, w), wide = tw > font * 2.6, before = items[i - 1]?.end ?? from;
+    const a = x(r.start), w = Math.max(3, x(r.end) - a - 1), text = `${r.step.temp}℃`, wide = w > font * 2.6, before = items[i - 1]?.end ?? from;
     bar.append(put(el("b", { className: r.end <= now ? "past" : r.start <= now ? "on" : "", }), a, w));
+    let [ta, tw] = free(a, w);
+    if (wide && tw <= font * 2.6) [ta, tw, short] = [a, w, true];
     if (wide) bar.append(put(el("span", { className: r.end <= now ? "past" : "dark", textContent: text }), ta, tw));
     if (r.start > from) marks.push([0, a, wide ? clock(r.start) : `${clock(r.start)} ${text}`]);
     if (r.end < to || i === items.length - 1) marks.push([1, x(r.end), clock(r.end)]);
@@ -118,8 +122,11 @@ function drawStrip(strip, track, now) {
     used.push([center, half]);
     times.append(put(el("small", { textContent: text }), center));
   }
-  strip.append(put(el("b", { className: "pin", textContent: "지금" }), Math.min(W - font * 1.5, Math.max(font * 1.5, here))), bar, times);
-  bar.append(put(el("i", { className: "needle" }), here));
+  const pin = el("b", { className: "pin", textContent: pinText });
+  strip.append(pin, bar, times);
+  const half = pin.offsetWidth / 2;
+  put(pin, Math.min(W - half, Math.max(half, here)));
+  bar.append(put(el("i", { className: `needle${short ? " short" : ""}` }), here));
 }
 /** 가동하고 10분이 지났는데 난방수가 오르지 않았으면 true */
 function isCold(all, x, now) {

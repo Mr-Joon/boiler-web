@@ -1,5 +1,5 @@
 // 새 버전 안내: 열려 있는 화면의 버전과 서버에 올린 버전(version.json)을 비교합니다.
-import { $, VERSION } from "./core.js?v=1.12.0";
+import { $, VERSION } from "./core.js?v=1.12.1";
 
 const LATER = "boiler-update-later", DAY = 86_400_000;
 const mine = VERSION.replace("웹 v", "");
