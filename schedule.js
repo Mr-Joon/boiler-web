@@ -1,10 +1,10 @@
 // 예약 화면: 즐겨찾기 목록 → 즐겨찾기 편집 → 단계 편집. 저장을 눌러야 서버에 적용됩니다.
-import { $, ask, button, choose, close, el, icon, open, send, stepRow, temp, toggle } from "./core.js?v=1.13.0";
-import { ITEMS, maxStop, setLimits } from "./settings.js?v=1.13.0";
+import { $, ask, button, choose, close, el, icon, open, send, stepRow, temp, toggle } from "./core.js?v=1.13.1";
+import { ITEMS, maxStop, setLimits } from "./settings.js?v=1.13.1";
 import {
   DAY_NAMES, MAX_NAME, MAX_STEPS, afterText, checkFavorite, checkSchedule, conflictsOf, dayExpect, daysText, describe, favoriteDays, fillName, fullRepeatText, getHandovers, isRepeat,
   lengthText, minuteText, setEnd, shortTime, stepMinutes, stepRuns, stepTimeText, summaryText, toKorea, weekExpect,
-} from "./logic.js?v=1.13.0";
+} from "./logic.js?v=1.13.1";
 
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 const byStart = (steps) => [...steps].sort((a, b) => a.start - b.start);
@@ -318,7 +318,7 @@ function openStep(b, isNew, others, done) {
       const interval = b.run + b.pause;
       parts.push(
         // "몇 시간마다"는 간격을 30분씩, "작동/멈춤"은 멈춤을 5분씩 바꿉니다.
-        stepRow(b.every ? "간격" : "멈춤 시간", b.every ? lengthText(interval) + "마다" : lengthText(b.pause), (step) => set({ pause: clamp(b.pause + step * (b.every ? 30 : 5), 5, b.every ? 720 - b.run : 720) })),
+        stepRow(b.every ? `간격 (멈춤 ${lengthText(b.pause)})` : "멈춤 시간", b.every ? lengthText(interval) + "마다" : lengthText(b.pause), (step) => set({ pause: clamp(b.pause + step * (b.every ? 30 : 5), 5, b.every ? 720 - b.run : 720) })),
         // "몇 시간마다"에서는 작동 시간을 바꿔도 간격이 그대로이도록 멈춤을 맞춥니다.
         stepRow("작동 시간", lengthText(b.run), (step) => { const run = clamp(b.run + step * 5, 5, b.every ? interval - 5 : 720); set({ run, pause: b.every ? interval - run : b.pause }); }),
         choose([[false, "바로 작동"], [true, "멈춤부터"]], !!b.waitFirst, (waitFirst) => set({ waitFirst })),

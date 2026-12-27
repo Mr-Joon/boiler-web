@@ -294,7 +294,8 @@ export function weatherLook(symbol) {
 export const MAX_NAME = 20, MAX_STEPS = 20;
 const sorted = (steps) => [...steps].sort((a, b) => a.start - b.start);
 export const summaryText = (b) => b.mode === "ondol" ? `온돌 ${b.temp}℃` : b.heatingTemp != null ? `실내 ${b.temp}℃ · 난방수 ${b.heatingTemp}℃` : `실내 ${b.temp}℃`;
-export const fullRepeatText = (b) => repeatText(b) + (isRepeat(b) && b.waitFirst ? " · 멈춤부터" : "");
+/** 실제로 쉬는 시간까지 적은 설명: "3시간마다 20분 (멈춤 2시간 40분)" */
+export const fullRepeatText = (b) => repeatText(b) + (isRepeat(b) && b.every ? ` (멈춤 ${lengthText(b.pause)})` : "") + (isRepeat(b) && b.waitFirst ? " · 멈춤부터" : "");
 export const stepTimeText = (b) => timeText(b.start, b.end);
 const weekText = (minute) => `${DAY_NAMES[Math.floor(minute / 1440)]}요일 ${minuteText(minute % 1440)}`;
 
