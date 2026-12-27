@@ -1,10 +1,10 @@
 // 모니터 화면: 패드나 PC를 가로로 켜 두고 보기만 합니다. 보일러에 명령을 보내지 않습니다.
-import { $, choose, close, current, el, icon, iconEl, open, send, temp } from "./core.js?v=1.13.1";
+import { $, choose, close, current, el, icon, iconEl, open, send, temp } from "./core.js?v=1.14.0";
 import {
   AWAY, DAY_NAMES, MIN, OFF, ONDOL, ROOM, clock, feelsLike, getAlert, getCard, getFails, getLines, getNows, getOperation, getRemaining, getRuns, getStages, getToday, getTotals, getTrack, getTrend,
   lengthText, stageName, startOfDay, stepMode, toKorea, waterChange, weatherLook, windName,
-} from "./logic.js?v=1.13.1";
-import { awakeText, canAwake, isAwake } from "./awake.js?v=1.13.1";
+} from "./logic.js?v=1.14.0";
+import { awakeText, canAwake, isAwake } from "./awake.js?v=1.14.0";
 
 const DAY = 1440 * MIN, HOUR = 60 * MIN;
 const MODES = { [OFF]: "꺼짐", [ROOM]: "실내난방", [ONDOL]: "온돌", [AWAY]: "외출", "0105": "목욕", "0107": "24시간 예약", "0108": "반복 예약", "0114": "온수전용" };
@@ -119,7 +119,7 @@ function drawStrip(strip, track, now, pinText) {
     if (r.start > from) marks.push([0, a, wide ? clock(r.start) : `${clock(r.start)} ${stageName(r)}`]);
     if (r.end < to || i === items.length - 1) marks.push([1, x(r.end), clock(r.end)]);
     const [ga, gw] = free(x(before), a - x(before));
-    if (r.start > before && gw > font * 6.5) bar.append(put(lines("", before > from || i ? `멈춤 ${lengthText(Math.round((r.start - before) / MIN))}` : "멈춤", last && [last.step.every && gw > font * 10 ? `${lengthText(last.step.run + last.step.pause)}마다` : "", `실내 ${last.step.stopTemp ?? 15}℃`].filter(Boolean).join(" · ")), ga, gw));
+    if (r.start > before && gw > font * 6.5) bar.append(put(lines("", before > from || i ? `멈춤 ${lengthText(Math.round((r.start - before) / MIN))}` : "멈춤", last && `실내 ${last.step.stopTemp ?? 15}℃`), ga, gw));
   });
   const times = el("div", { className: "times" }), used = [];
   for (const [, at, text] of marks.sort((a, b) => a[0] - b[0])) { // 시작 시각을 먼저 놓고, 자리가 남으면 끝 시각도 적습니다.

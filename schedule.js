@@ -1,15 +1,16 @@
 // 예약 화면: 즐겨찾기 목록 → 즐겨찾기 편집 → 단계 편집. 저장을 눌러야 서버에 적용됩니다.
-import { $, ask, button, choose, close, el, icon, open, send, stepRow, temp, toggle } from "./core.js?v=1.13.1";
-import { ITEMS, maxStop, setLimits } from "./settings.js?v=1.13.1";
+import { $, ask, button, choose, close, el, icon, open, send, stepRow, temp, toggle } from "./core.js?v=1.14.0";
+import { ITEMS, maxStop, setLimits } from "./settings.js?v=1.14.0";
 import {
   DAY_NAMES, MAX_NAME, MAX_STEPS, afterText, checkFavorite, checkSchedule, conflictsOf, dayExpect, daysText, describe, favoriteDays, fillName, fullRepeatText, getHandovers, isRepeat,
   lengthText, minuteText, setEnd, shortTime, stepMinutes, stepRuns, stepTimeText, summaryText, toKorea, weekExpect,
-} from "./logic.js?v=1.13.1";
+} from "./logic.js?v=1.14.0";
 
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 const byStart = (steps) => [...steps].sort((a, b) => a.start - b.start);
 /** 우리 집 상한 안으로 맞춥니다. */
 const fit = (key, v) => clamp(v, ITEMS[key].min, ITEMS[key].max), fitStop = (v) => clamp(v, 10, maxStop());
+const PAUSES = [30, 60, 120, 150, 180]; // 멈춤 시간을 바로 고르는 버튼(분)
 const newStep = (stopTemp) => ({ days: [0, 1, 2, 3, 4, 5, 6], start: 360, end: 1320, mode: "ondol", temp: 50, heatingTemp: null, run: 20, pause: 60, every: false, waitFirst: false, stopTemp });
 
 /** 하루 24시간의 가동 시간. 자정을 넘긴 부분은 왼쪽에 이어서 그립니다. */
@@ -27,6 +28,34 @@ function timeline(steps) {
   }
   for (const at of [25, 50, 75]) { const line = el("hr"); line.style.left = `${at}%`; bar.append(line); }
   return bar;
+}
+
+/** 단계의 시작부터 끝까지 작동과 멈춤을 시간 비율대로 보여 주는 띠. 화면에 붙인 뒤 폭을 재서 들어가는 글자만 넣습니다. */
+function showFlow(node, b) {
+  const W = node.clientWidth, font = parseFloat(getComputedStyle(node).fontSize), x = (t) => (t - b.start) / (b.end - b.start) * W, runs = stepRuns(b);
+  const bar = el("div", { className: "bar" }), times = el("div", { className: "marks" }), width = (text) => text.length * font * .62;
+  const put = (item, left, size) => { item.style.left = `${left}px`; if (size != null) item.style.width = `${size}px`; return item; };
+  const gap = (from, to) => {
+    if (to <= from) return;
+    const size = x(to) - x(from), text = lengthText(to - from), full = `멈춤 ${text}`;
+    if (size > width(text) + font * .5) bar.append(put(el("span", { textContent: size > width(full) + font * .5 ? full : text }), x(from), size));
+  };
+  let last = b.start, used = -Infinity;
+  const mark = (t, side) => {
+    const text = minuteText(t % 1440), half = width(text) / 2, at = side === "end" ? W - half : Math.max(half, Math.min(W - half, x(t)));
+    if (side !== "end" && (at - half < used + font * .4 || at + half > W - half * 2 - font * .4)) return;
+    if (side !== "end") used = at + half;
+    times.append(put(el("small", { textContent: text }), at));
+  };
+  for (const [from, to] of runs) {
+    gap(last, from);
+    bar.append(put(el("b", { className: b.mode }), x(from), Math.max(3, x(to) - x(from))));
+    mark(from);
+    last = to;
+  }
+  gap(last, b.end);
+  mark(b.end, "end");
+  node.replaceChildren(bar, times);
 }
 
 const countText = (b) => isRepeat(b) ? `${lengthText(stepMinutes(b))} (${stepRuns(b).length}번)` : lengthText(stepMinutes(b));
@@ -274,7 +303,8 @@ function openStep(b, isNew, others, done) {
   };
   const set = (values) => { Object.assign(b, values); draw(); };
   const setDays = (days) => set({ days });
-  const setRepeat = (run, pause, every) => set({ run, pause, every, waitFirst: run ? b.waitFirst : false });
+  // 넣은 숫자가 그대로 작동 시간과 멈춤 시간입니다. (예전의 "몇 시간마다"는 고치는 순간 이 방식으로 바뀝니다)
+  const setRepeat = (run, pause) => set({ run, pause, every: false, waitFirst: run ? b.waitFirst : false });
 
   const draw = () => {
     const runs = stepRuns(b), repeat = isRepeat(b);
@@ -308,24 +338,20 @@ function openStep(b, isNew, others, done) {
       parts.push(el("div", { className: "line" }, el("span", { className: "grow", textContent: "난방수 온도도 바꾸기" }), toggle(b.heatingTemp != null, "난방수 온도도 바꾸기", (on) => set({ heatingTemp: on ? 50 : null }))));
       if (b.heatingTemp != null) parts.push(stepRow("난방수 온도", temp(b.heatingTemp), (step) => set({ heatingTemp: fit("heating", b.heatingTemp + step) })));
     }
-    const way = !repeat ? "always" : b.every ? "every" : "repeat";
-    parts.push(el("small", { textContent: "작동 방식" }), choose([["always", "계속"], ["repeat", "작동/멈춤"], ["every", "몇 시간마다"]], way, (key) => {
-      if (key === way) return;
-      if (key === "always") setRepeat(null, null, false);
-      else setRepeat(20, key === "every" ? 160 : 60, key === "every"); // 3시간마다 20분 / 20분 작동 1시간 멈춤
-    }));
+    parts.push(el("small", { textContent: "작동 방식" }), choose([[false, "계속"], [true, "작동/멈춤"]], repeat, (on) => on !== repeat && (on ? setRepeat(20, 60) : setRepeat(null, null))));
+    const flow = el("div", { className: "flow", ariaHidden: "true" });
     if (repeat) {
-      const interval = b.run + b.pause;
       parts.push(
-        // "몇 시간마다"는 간격을 30분씩, "작동/멈춤"은 멈춤을 5분씩 바꿉니다.
-        stepRow(b.every ? `간격 (멈춤 ${lengthText(b.pause)})` : "멈춤 시간", b.every ? lengthText(interval) + "마다" : lengthText(b.pause), (step) => set({ pause: clamp(b.pause + step * (b.every ? 30 : 5), 5, b.every ? 720 - b.run : 720) })),
-        // "몇 시간마다"에서는 작동 시간을 바꿔도 간격이 그대로이도록 멈춤을 맞춥니다.
-        stepRow("작동 시간", lengthText(b.run), (step) => { const run = clamp(b.run + step * 5, 5, b.every ? interval - 5 : 720); set({ run, pause: b.every ? interval - run : b.pause }); }),
+        stepRow("작동 시간", lengthText(b.run), (step) => setRepeat(clamp(b.run + step * 5, 5, 720), b.pause)),
+        stepRow("멈춤 시간", lengthText(b.pause), (step) => setRepeat(b.run, clamp(b.pause + step * 5, 5, 720))),
+        el("div", { className: "chips" }, ...PAUSES.map((minutes) => button(lengthText(minutes), null, () => setRepeat(b.run, minutes), minutes === b.pause ? "small main" : "small"))),
         choose([[false, "바로 작동"], [true, "멈춤부터"]], !!b.waitFirst, (waitFirst) => set({ waitFirst })),
-        el("p", { className: "small", textContent: `작동 시각: ${runs.slice(0, 8).map(([s]) => minuteText(s % 1440)).join(", ")}${runs.length > 8 ? " …" : ""}` }));
+        el("div", { className: "card" }, el("small", { textContent: "이렇게 움직입니다" }), flow,
+          el("p", { className: "small", textContent: `작동 시각 ${runs.slice(0, 10).map(([s]) => minuteText(s % 1440)).join(", ")}${runs.length > 10 ? " …" : ""}` })));
     }
     parts.push(stepRow("멈춤 때 실내난방 온도", temp(b.stopTemp ?? 15), (step) => set({ stopTemp: fitStop((b.stopTemp ?? 15) + step) })));
     $("stepBody").replaceChildren(el("div", { className: "part" }, ...when), el("div", { className: "part" }, ...parts)); // 넓은 화면에서는 두 줄
+    if (repeat) showFlow(flow, b);
   };
   draw();
 }

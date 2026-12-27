@@ -25,7 +25,7 @@ function dayText(t, now) {
 export const isRepeat = (b) => b.run > 0 && b.pause > 0;
 const shortText = (b) => `${b.mode === "ondol" ? "온돌" : "실내"} ${b.temp}℃`;
 const repeatText = (b) => !isRepeat(b) ? "계속 가동"
-  : b.every ? `${lengthText(b.run + b.pause)}마다 ${lengthText(b.run)}` : `${lengthText(b.run)} 가동 / ${lengthText(b.pause)} 멈춤`;
+  : `${lengthText(b.run)} 작동 / ${lengthText(b.pause)} 멈춤`; // 예전의 "몇 시간마다"도 실제로 작동하고 쉬는 시간으로 적습니다.
 export const timeText = (start, end) => `${minuteText(start)} – ${end > 1440 ? "다음 날 " + minuteText(end - 1440) : minuteText(end)}`;
 
 /** 실제로 가동하는 시간대 목록 [시작, 끝] */
@@ -116,7 +116,7 @@ export function getCard(s, now) {
     from: running ? last.start : last?.end ?? null, to: running && now < last.end ? last.end : following.start,
     steps: steps.slice(first, first + 3).map((b) => {
       const end = Math.min(b.end, cut); // 다음 날 예약으로 일찍 바뀌면 그 시각까지만
-      return { state: b === step && inStep ? 0 : day + end * MIN <= now ? -1 : 1, time: timeText(b.start, end), mode: shortText(b), repeat: repeatText(b) };
+      return { state: b === step && inStep ? 0 : day + end * MIN <= now ? -1 : 1, time: timeText(b.start, end).replace("다음 날 ", ""), mode: shortText(b), repeat: repeatText(b).replace(" 작동 /", " /") }; // 좁은 카드라 짧게 적습니다.
     }),
     next: nextText(following.start, following.end, following.step, now),
     other: other ? `${dayText(other.start, now)} ${clock(other.start)} ${other.favorite.name}` : "",
@@ -294,8 +294,7 @@ export function weatherLook(symbol) {
 export const MAX_NAME = 20, MAX_STEPS = 20;
 const sorted = (steps) => [...steps].sort((a, b) => a.start - b.start);
 export const summaryText = (b) => b.mode === "ondol" ? `온돌 ${b.temp}℃` : b.heatingTemp != null ? `실내 ${b.temp}℃ · 난방수 ${b.heatingTemp}℃` : `실내 ${b.temp}℃`;
-/** 실제로 쉬는 시간까지 적은 설명: "3시간마다 20분 (멈춤 2시간 40분)" */
-export const fullRepeatText = (b) => repeatText(b) + (isRepeat(b) && b.every ? ` (멈춤 ${lengthText(b.pause)})` : "") + (isRepeat(b) && b.waitFirst ? " · 멈춤부터" : "");
+export const fullRepeatText = (b) => repeatText(b) + (isRepeat(b) && b.waitFirst ? " · 멈춤부터" : "");
 export const stepTimeText = (b) => timeText(b.start, b.end);
 const weekText = (minute) => `${DAY_NAMES[Math.floor(minute / 1440)]}요일 ${minuteText(minute % 1440)}`;
 
