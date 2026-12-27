@@ -1,5 +1,5 @@
 // 새 버전 안내: 열려 있는 화면의 버전과 서버에 올린 버전(version.json)을 비교합니다.
-import { $, VERSION } from "./core.js?v=1.10.0";
+import { $, VERSION } from "./core.js?v=1.11.0";
 
 const LATER = "boiler-update-later", DAY = 86_400_000;
 const mine = VERSION.replace("웹 v", "");
@@ -34,12 +34,13 @@ function showUpdate() {
   $("weather").hidden = has && !hidden;
   $("updateBadge").hidden = !has || !hidden;
   $("version").hidden = has && hidden;
+  $("monitorUpdate").hidden = !has;
   $("updateLater").hidden = must;
   $("updateText").textContent = has ? `v${mine} → v${latest.version}` : "";
 }
 
-const update = () => location.replace(`${location.pathname}?v=${latest.version}`); // 주소가 달라야 저장된 옛 화면이 열리지 않습니다.
-$("updateNow").onclick = $("updateBadge").onclick = update;
+const update = () => location.replace(`${location.pathname}?v=${latest.version}${location.hash}`); // 주소가 달라야 저장된 옛 화면이 열리지 않습니다.
+$("updateNow").onclick = $("updateBadge").onclick = $("monitorUpdate").onclick = update;
 $("updateLater").onclick = () => {
   try { localStorage.setItem(LATER, JSON.stringify({ version: latest.version, at: Date.now() })); } catch { /* 저장할 수 없는 브라우저 */ }
   showUpdate();

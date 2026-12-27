@@ -1,4 +1,4 @@
-@font-face { font-family: Icons; src: url(icons.woff2?v=1.10.0) format("woff2"); font-display: block; }
+@font-face { font-family: Icons; src: url(icons.woff2?v=1.11.0) format("woff2"); font-display: block; }
 /* 모서리: --r1 바깥 카드와 큰 버튼, --r2 안쪽 칸과 작은 버튼, --r3 칸 안에서 고른 조각 */
 :root { --r1: .875rem; --r2: .625rem; --r3: .5rem; color-scheme: dark; --text: #F2F5F8; --sub: #CBC1D6; --accent: #FFB27A; --ok: #7BE0B8; --error: #FF9A8C; --manual: #A9CBFF; --dark: #2E1639; }
 * { box-sizing: border-box; margin: 0; }
@@ -247,3 +247,38 @@ ul { list-style: none; padding: 0; } li { overflow-wrap: anywhere; } .logs li { 
 /* 마우스를 올렸을 때 */
 @media (hover: hover) { .button:not(:disabled):hover, .round:not(:disabled):hover, .group button:not(:disabled):hover, .days button:hover, .stepcard:hover, #nav button:hover, .plain:hover { filter: brightness(1.18); } #nav button:hover { background: #ffffff14; } .button.white:hover, .button.main:not(:disabled):hover { filter: brightness(.93); } #scheduleCard:hover, #recent:hover { border-color: #ffffff59; } }
 @media (max-height: 599px) { .recent { display: none !important; } } /* 휴대폰을 가로로 눕혔을 때 */
+
+/* ==================== 모니터 (가로 화면에서 보기만 하는 화면) ==================== */
+#openMonitorButton { display: none; } #screenSettings .line > .grow { display: grid; } #screenSettings #awakeChoice { flex: none; } #screenSettings .group button { flex: none; white-space: nowrap; padding: 0 .75rem; min-height: 2.125rem; font-size: .75rem; }
+@media (min-width: 700px) and (min-height: 500px) and (orientation: landscape) { #openMonitorButton { display: flex; } }
+#dim { position: fixed; inset: 0; background: #000; opacity: .55; pointer-events: none; z-index: 5; }
+body[data-page="monitor"] { padding-left: 0 !important; } body[data-page="monitor"] #nav { display: none !important; }
+#monitor[hidden] { display: none !important; }
+/* 글자 크기 하나(font-size)로 화면 전체가 함께 커지고 작아집니다. */
+#monitor {
+  max-width: none; height: 100dvh; min-height: 0; overflow: hidden; font-size: clamp(10px, min(1.22vw, 1.72vh), 26px); line-height: 1.3;
+  display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); gap: .5em; padding: calc(.5em + env(safe-area-inset-top)) calc(.9em + env(safe-area-inset-right)) calc(.6em + env(safe-area-inset-bottom)) calc(.9em + env(safe-area-inset-left));
+}
+#monitor small { font-size: .82em; } #monitor .card { padding: .55em .8em; border-radius: .9em; min-width: 0; font-variant-numeric: tabular-nums; } #monitor .line { gap: .6em; min-width: 0; } #monitor dl { margin: 0; gap: .12em .6em; } #monitor dt, #monitor dd { white-space: nowrap; font-size: .88em; } #monitor dd { text-align: right; font-weight: 700; }
+#mTurn { display: none; }
+#monitor header { gap: .8em; display: grid; grid-template-columns: auto auto 1fr auto auto auto; } #monitor h1 { font-size: 1.2em; } #monitor .online { font-size: .85em; white-space: nowrap; }
+#mClock { font-size: 2em; line-height: 1.1; } #mClock small { display: inline; margin-left: .7em; font-size: .42em; font-weight: 400; } #monitor .button.small { font-size: .85em; min-height: 2.4em; padding: .2em 1em; border-radius: .7em; } #monitor .button.small i { font-size: 1.2em; } #monitorUpdate { font-size: .85em; }
+#mStages { display: grid; grid-template-columns: 1fr 1.7fr 1fr; gap: .5em; } #mStages > :only-child { grid-column: 1 / 4; }
+.stage > b { display: block; font-size: 1.4em; line-height: 1.35; } .stage small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stage.current { background: #A9CBFF26; border-color: #A9CBFF; } .stage.current .line b { font-size: 1.75em; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .stage .left { font-size: 1.35em; font-weight: 700; color: var(--manual); white-space: nowrap; }
+.stage.current progress { display: block; width: 100%; height: .45em; margin: .2em 0 .35em; border-radius: 1em; } .stage.current:not(.run) progress::-webkit-progress-value { background: var(--manual); } .stage.current:not(.run) progress::-moz-progress-bar { background: var(--manual); }
+.stage.run { background: #FFB27A26; border-color: var(--accent); } .stage.run .left, .stage.run .line b { color: var(--accent); } .stage.bad { background: #8E2F36; border-color: #FF9C93; } .stage.bad small { color: #FFE3DF; } .stage.bad .line b { font-size: 1.45em; }
+#mNow { display: grid; grid-template-columns: 1fr 1.1fr 4.1fr 1.65fr; gap: .5em; } .big { display: flex; flex-direction: column; justify-content: space-between; text-align: center; } .big small { white-space: nowrap; } .big small:first-child { text-align: left; } .big > b { font-size: 2.9em; line-height: 1.1; font-weight: 500; white-space: nowrap; } .big > b.old { opacity: .55; } .big > b.cold { font-size: 1.6em; }
+.outside { display: grid; grid-template-columns: 1.15fr 1fr 1.35fr; gap: .3em 1.2em; } .outside .sky { white-space: nowrap; } .sky i { font-size: 2em; } .sky b { font-size: 2em; line-height: 1.25; font-weight: 500; } .outside dl, .runs dl { grid-template-columns: auto 1fr; align-content: space-between; }
+#monitor .hours { grid-column: 1 / 4; margin: 0; padding-top: .3em; border-top: 1px solid #ffffff24; } .hours span { display: flex; align-items: center; gap: .3em; } .hours i { font-size: 1.1em; } .hours b { font-size: .88em; }
+.runs { display: flex; flex-direction: column; } .runs dl { flex: 1; margin-top: .2em !important; }
+#mChart { display: flex; flex-direction: column; } #mSvg { flex: 1; min-height: 0; width: 100%; margin-top: .3em; font-size: .8em; } #mRange { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#monitor .group { padding: .15em; gap: .15em; border-radius: .6em; } #monitor .group button { min-height: 1.9em; padding: 0 .8em; border-radius: .5em; font-size: .82em; white-space: nowrap; }
+#mBottom { display: grid; grid-template-columns: 1fr 3.2fr; gap: .5em; height: 13.2em; } #mBottom > .card { display: flex; flex-direction: column; min-height: 0; overflow: hidden; } #mStatus { flex: 1; grid-template-columns: auto 1fr; align-content: space-evenly; }
+/* 들어가는 줄만 보여 줍니다. (넘치는 줄은 옆 칸으로 밀려 가려집니다.) */
+#mLogs { flex: 1; min-height: 0; margin-top: .25em; display: flex; flex-flow: column wrap; align-content: flex-start; overflow: hidden; } #mLogs li { width: 100%; display: flex; align-items: center; gap: .7em; padding: .13em .5em; border-radius: .4em; } #mLogs li > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#mLogs li > small:first-child { flex: 0 0 7.6em; } #mLogs b { flex: 0 0 2.2em; font-size: .85em; } #mLogs span { font-size: .92em; } #mLogs li > small:last-child { flex: none; max-width: 14em; } #mLogs .run b { color: var(--accent); } #mLogs .stop b, #mLogs .user b { color: var(--manual); } #mLogs .fail { background: #C2414A40; } #mLogs .fail b { color: var(--error); }
+@media (orientation: portrait) { #monitor > :not(header, #mTurn) { display: none; } #monitor { font-size: 1rem; grid-template-rows: auto 1fr; } #monitor header { display: flex; flex-wrap: wrap; } #mAwake { display: none; } #mTurn { display: grid; place-items: center; font-size: 1.25rem; } }
+/* 가로로 눕힌 휴대폰처럼 낮은 화면은 스크롤합니다. */
+@media (orientation: landscape) and (max-height: 499px) { #monitor { height: auto; overflow: visible; font-size: 11px; grid-template-rows: auto auto auto 14rem auto; } }
+@media (orientation: landscape) and (max-width: 899px) { #mAwake { display: none; } }

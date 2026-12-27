@@ -4,6 +4,7 @@
 
 - `index.html`, `style.css`: 화면의 모양 (모바일, 패드, PC 배치는 `style.css` 아래쪽)
 - `app.js`: 로그인과 첫 화면 / `schedule.js`: 예약 / `records.js`: 기록과 데이터 / `core.js`: 함께 쓰는 기능
+- `monitor.js`: 가로 화면에서 보기만 하는 모니터 (주소 끝에 `#monitor`) / `awake.js`: 화면 안 꺼짐과 밤에 어둡게
 - `logic.js`: 예약 계산 / `update.js`: 새 버전 안내
 - `icons.woff2`: [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache License 2.0) 중 쓰는 것만 담은 글꼴
 - 날씨: [MET Norway](https://api.met.no/) (CC BY 4.0)

@@ -1,12 +1,14 @@
 // 로그인과 첫 화면
-import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.10.0";
-import { AWAY, OFF, ONDOL, ROOM, clock, getAlert, getCard, getHeat, getLastRun, getNows, getOperation, getRemaining, getTotals, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.10.0";
-import { logRow, openData, openLog } from "./records.js?v=1.10.0";
-import { hasChart, showTemps } from "./temps.js?v=1.10.0";
-import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.10.0";
-import { ITEMS, openSettings, setLimits, whenSettingsClosed } from "./settings.js?v=1.10.0";
-import { openBills } from "./bills.js?v=1.10.0";
-import { checkUpdate } from "./update.js?v=1.10.0";
+import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.11.0";
+import { AWAY, OFF, ONDOL, ROOM, clock, getAlert, getCard, getHeat, getLastRun, getNows, getOperation, getRemaining, getTotals, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.11.0";
+import { logRow, openData, openLog } from "./records.js?v=1.11.0";
+import { hasChart, showTemps } from "./temps.js?v=1.11.0";
+import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.11.0";
+import { ITEMS, openSettings, setLimits, whenSettingsClosed } from "./settings.js?v=1.11.0";
+import { openBills } from "./bills.js?v=1.11.0";
+import { addPoint, openMonitor, showMonitor } from "./monitor.js?v=1.11.0";
+import "./awake.js?v=1.11.0";
+import { checkUpdate } from "./update.js?v=1.11.0";
 
 const REFRESH = 60_000; // 화면이 보일 때 1분마다 조회
 
@@ -37,6 +39,7 @@ async function run(work) {
   }
 }
 
+let problem = "";     // 마지막 조회가 실패한 이유 (모니터 화면)
 let sent = 0, reads = 0, fails = 0; // 보낸 명령 수, 조회 번호, 이어서 실패한 횟수
 let reading = false; // 처음이거나 조회를 직접 눌러 기다리는 중
 
@@ -53,14 +56,19 @@ async function refresh({ byUser = false, keepMessage = false } = {}) {
     show();
   }
   try {
-    const next = await send(hasChart() ? { action: "home", temps: true } : { action: "home" });
+    const monitor = current() === "monitor";
+    const next = await send(monitor ? { action: "home", temps: true, monitor } : hasChart() ? { action: "home", temps: true } : { action: "home" });
     if (isOld()) return;
     next.temps ??= data?.temps; // 그래프를 읽지 못했으면 이전 그래프를 둡니다.
+    next.outside ??= data?.outside;
     data = next;
+    problem = "";
+    addPoint(next.state, next.readAt);
     setLimits(next.limits);
     fails = 0;
     if (!keepMessage) say("");
   } catch (e) {
+    if (!isOld()) problem = e.message;
     // 자동 조회가 한 번 실패한 것은 알리지 않습니다. 이전 내용은 그대로 둡니다.
     if (!isOld() && (byUser || !data || ++fails >= 2)) say(e.message, "error");
   } finally {
@@ -92,13 +100,18 @@ async function hash(password) {
 function openLogin(message = "") {
   setToken(null);
   data = pending = null;
+  problem = "";
   if ($("ask").open) $("ask").close("");
   startAt("login");
   $("loginMessage").textContent = message;
 }
 
+let wantMonitor = location.hash === "#monitor"; // 모니터 주소를 즐겨찾기로 열었을 때
 function openHome() {
   startAt("home");
+  if (location.hash) history.replaceState(history.state, "", location.pathname + location.search);
+  if (wantMonitor) openMonitor();
+  wantMonitor = false;
   show();
   refresh();
 }
@@ -230,6 +243,7 @@ $("navBills").onclick = go(openBills);
 $("openBills").onclick = openBills; // 데이터 화면 위에 엽니다.
 $("openSettings").onclick = $("navSettings").onclick = go(openSettings);
 whenSettingsClosed(() => refresh());
+$("navMonitor").onclick = $("openMonitorButton").onclick = go(() => { openMonitor(); show(); refresh(); });
 $("openSchedule").onclick = $("scheduleCard").onclick = go(openSchedule);
 $("openLog").onclick = $("recent").onclick = go(openLog);
 $("openData").onclick = openRuns("week");
@@ -295,6 +309,7 @@ function show() {
   showWeather(data?.weather);
   showSchedule();
   if (data) showTemps(data.temps, data.logs, data.readAt);
+  showMonitor(data, problem);
 }
 
 function showSlider() {
@@ -421,7 +436,7 @@ function showSchedule() {
 const autoRefresh = () => {
   if (document.hidden) return;
   checkUpdate();
-  if (current() === "home" && !pending && !isAsking()) refresh();
+  if (["home", "monitor"].includes(current()) && !pending && !isAsking()) refresh();
 };
 setInterval(autoRefresh, REFRESH);
 document.addEventListener("visibilitychange", () => {

@@ -15,8 +15,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=1.10.0">
-<script type="module" src="app.js?v=1.10.0"></script>
+<link rel="stylesheet" href="style.css?v=1.11.0">
+<script type="module" src="app.js?v=1.11.0"></script>
 </head>
 <body>
 <noscript>자바스크립트를 켜 주세요.</noscript>
@@ -37,6 +37,7 @@
 <nav id="nav" aria-label="메뉴">
   <h1>보일러 제어</h1>
   <button id="navHome"><i data-icon="home"></i>홈</button>
+  <button id="navMonitor"><i data-icon="monitor"></i>모니터</button>
   <button id="navSchedule"><i data-icon="schedule"></i>예약</button>
   <button id="navLog"><i data-icon="history"></i>기록</button>
   <button id="navData"><i data-icon="data"></i>데이터</button>
@@ -120,9 +121,24 @@
     <button id="stop" class="button red"><i data-icon="stop"></i><span>즉시 정지<br>예약 취소 · 15℃</span></button>
   </div>
   <!-- 평소에는 메뉴, 온도를 바꾸면 취소/확인 -->
-  <div class="actions" id="menu"><button id="openSchedule" class="button"><i data-icon="schedule"></i>예약</button><button id="openLog" class="button"><i data-icon="history"></i>기록</button><button id="openData" class="button"><i data-icon="data"></i>데이터</button><button id="refresh" class="button"><i data-icon="refresh"></i>조회</button></div>
+  <div class="actions" id="menu"><button id="openSchedule" class="button"><i data-icon="schedule"></i>예약</button><button id="openLog" class="button"><i data-icon="history"></i>기록</button><button id="openData" class="button"><i data-icon="data"></i>데이터</button><button id="openMonitorButton" class="button"><i data-icon="monitor"></i>모니터</button><button id="refresh" class="button"><i data-icon="refresh"></i>조회</button></div>
   <div class="actions" id="confirm" hidden><button id="cancel" class="button"><i data-icon="close"></i>취소</button><button id="send" class="button main"><i data-icon="check"></i>확인</button></div>
 </main>
+
+<!-- 모니터: 가로 화면에서 보기만 하는 화면 -->
+<main id="monitor" class="page" hidden>
+  <header>
+    <h1>보일러 모니터</h1><span id="mOnline" class="online">확인 중</span>
+    <b id="mClock" class="grow center"></b>
+    <button id="monitorUpdate" class="badge running" hidden>업데이트</button><small id="mAwake"></small><button class="button small" id="mHome"><i data-icon="home"></i>홈으로</button>
+  </header>
+  <p id="mTurn">가로로 돌려 주세요</p>
+  <div id="mStages"></div>
+  <div id="mNow"></div>
+  <section class="card" id="mChart"><div class="line"><b>온도 변화</b><small id="mRange" class="grow"></small><div id="mPeriod"></div></div><svg id="mSvg" role="img" aria-label="난방수, 실내, 바깥 온도 그래프"></svg></section>
+  <div id="mBottom"><section class="card"><b>상태</b><dl id="mStatus"></dl></section><section class="card" id="mLogCard"><div class="line"><b class="grow">로그</b><div id="mFilter"></div></div><ul id="mLogs"></ul></section></div>
+</main>
+<div id="dim" hidden></div>
 
 <!-- 예약: 즐겨찾기 목록 -->
 <main id="schedule" class="page" hidden>
@@ -196,6 +212,10 @@
   <div class="body">
     <p class="small">온도 상한 · 이 온도까지만 고르고 예약할 수 있습니다. 앱과 웹에 함께 적용되며, 조절기와 귀뚜라미 앱에서 직접 바꾸는 온도는 막지 않습니다.</p>
     <div id="limits"></div>
+    <section class="card block" id="screenSettings"><b>화면 · 이 기기에만 적용</b>
+      <div class="line"><span class="grow"><b>화면 안 꺼짐</b><small id="awakeNote"></small></span><div id="awakeChoice"></div></div>
+      <div class="line"><span class="grow"><b>모니터 밤에 어둡게</b><small>22:00~06:00 · 누르면 1분 동안 밝아짐</small></span><span id="dimToggle"></span></div>
+    </section>
     <button id="logout" class="button"><i data-icon="logout"></i>로그아웃</button>
   </div>
   <footer><p id="settingsMessage" class="message" role="status"></p><div class="actions"><button id="settingsAdvice" class="button">권장값으로</button><button id="settingsSave" class="button main wide"><i data-icon="save"></i>저장</button></div></footer>

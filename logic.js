@@ -409,3 +409,89 @@ export function getNows(s, lastWater, lastAt, now) {
     : { label: name, text: "--", kind: "" };
   return { room, heating };
 }
+
+// ==================== 모니터 화면 ====================
+/** 체감 온도 (기상청 겨울철 식). 춥지 않거나 바람이 약하면 기온 그대로입니다. wind는 m/s */
+export function feelsLike(temp, wind) {
+  const v = (wind * 3.6) ** .16;
+  return temp > 10 || wind * 3.6 < 4.8 ? temp : 13.12 + .6215 * temp - 11.37 * v + .3965 * temp * v;
+}
+export const windName = (degree) => degree == null ? "" : ["북", "북동", "동", "남동", "남", "남서", "서", "북서"][Math.round(degree / 45) % 8] + "풍";
+
+/** 예약이나 즉시 시작의 가동과 멈춤을 시간순으로 늘어놓습니다. { run, start, end, step } */
+function segments(s, now) {
+  const q = quickOf(s, now), list = [];
+  if (q) {
+    if (!isRepeat(q)) return [{ run: true, start: q.started, end: q.until, step: q }];
+    const length = (q.run + q.pause) * MIN, n = Math.floor(Math.max(0, now - q.started) / length);
+    for (let i = Math.max(0, n - 1); i <= n + 2; i++) {
+      const start = q.started + i * length, stop = start + q.run * MIN;
+      list.push({ run: true, start, end: stop, step: q }, { run: false, start: stop, end: start + length, step: q });
+    }
+    return q.until === null ? list : list.filter((x) => x.start < q.until).map((x) => ({ ...x, end: Math.min(x.end, q.until) }));
+  }
+  if (!isActive(s)) return list;
+  const runs = allRuns(s, now);
+  runs.forEach((r, i) => {
+    const next = runs[i + 1], joined = next && isJoined(r, next); // 곧 이어지는 단계는 멈추지 않습니다.
+    list.push({ run: true, start: r.start, end: joined ? next.start : r.end, step: r.step, name: r.favorite.name });
+    if (next && !joined && next.start > r.end) list.push({ run: false, start: r.end, end: next.start, step: r.step, name: r.favorite.name });
+  });
+  return list;
+}
+/** 이전, 지금, 다음, 그 다음 단계. 켜진 예약이 없으면 모두 null입니다. */
+export function getStages(s, now) {
+  const list = segments(s, now), at = list.findIndex((x) => x.start <= now && (x.end === null || now < x.end));
+  if (at < 0) return { before: null, now: null, next: list.find((x) => x.start > now) ?? null, after: null };
+  return { before: list[at - 1] ?? null, now: list[at], next: list[at + 1] ?? null, after: list.slice(at + 2).find((x) => x.run) ?? null };
+}
+export const stageName = (x) => x.run ? shortText(x.step) : "멈춤";
+
+/** 그 시간 동안 난방수가 몇 도에서 몇 도로 바뀌었는지. points는 [시각, 실내, 난방수] */
+export function waterChange(points, from, to) {
+  const list = points.filter(([at, , water]) => water != null && toKorea(at) >= from - 5 * MIN && toKorea(at) <= to + 2 * MIN);
+  const first = list.findLast(([at]) => toKorea(at) <= from + MIN) ?? list[0]; // 시작할 때와 가장 가까운 값
+  return list.at(-1) !== first ? [first[2], list.at(-1)[2]] : null;
+}
+
+/** 전송 실패 문장을 짧고 알기 쉽게 바꿉니다. */
+function failText(message) {
+  const text = message.replace(/^전송 실패, 1분 뒤 다시 시도합니다\.\s*/, "");
+  if (/error sending|connection/i.test(text)) return "귀뚜라미 서버 연결이 끊김";
+  if (/timed out|너무 늦/i.test(text)) return "귀뚜라미 서버 응답이 늦음";
+  if (text.startsWith("명령이 반영되지")) return "명령이 반영되지 않음";
+  return text.replace(/\.$/, "") || "전송 실패";
+}
+/**
+ * 모니터에 보여 줄 기록. 이어진 전송 실패는 한 줄로 묶고, 다시 시도해서 성공했는지 함께 적습니다.
+ * kind: run 가동, stop 멈춤, fail 실패, user 직접 조작, info 그 밖. logs는 최근 것부터입니다.
+ */
+export function getLines(logs, now) {
+  const lines = [];
+  let group = null; // 묶는 중인 실패
+  for (const log of logs) {
+    const at = toKorea(log.at), app = log.source === "app";
+    if (!app && isFail(log)) {
+      if (group && group.from - at <= 3 * MIN) { group.from = at; group.count++; continue; }
+      const next = lines.findLast((x) => x.kind === "run" || x.kind === "stop" || x.text.includes("건너뛰")), done = next && next.at - at <= 3 * MIN ? next.at : null;
+      group = { kind: "fail", at, from: at, count: 1, done, text: failText(log.message), name: "", source: "schedule" };
+      lines.push(group);
+      continue;
+    }
+    if (!app) group = null;
+    const name = log.message.match(/^\[(.+?)\] /)?.[1] ?? "", text = name ? log.message.slice(name.length + 3) : log.message;
+    const kind = !log.ok ? "fail" : app ? "user" : /℃ 시작/.test(text) ? "run" : text.startsWith("난방 멈춤") ? "stop" : "info";
+    lines.push({ kind, at, from: at, count: 1, done: null, text, name: app ? (name || "앱") : name, source: app ? "app" : "schedule" });
+  }
+  return lines.map((x) => ({
+    ...x, time: x.count > 1 ? `${clock(x.from)}~${clock(x.at)}` : clock(x.at), day: dayText(x.at, now),
+    text: x.count > 1 ? `실패 ${x.count}번 · ${x.text}` : x.text,
+    result: x.source === "app" || x.kind !== "fail" ? "" : x.done !== null ? `${lengthText(Math.max(1, Math.round((x.done - x.from) / MIN)))} 뒤 성공` : now - x.at <= 3 * MIN ? "다시 시도 중" : "",
+  }));
+}
+/** 오늘 실패한 횟수와 마지막 시각 */
+export function getFails(logs, now) {
+  const list = logs.filter((l) => !l.ok && toKorea(l.at) >= dayOf(now));
+  return { count: list.length, last: list.length ? clock(toKorea(list[0].at)) : "" };
+}
+export const startOfDay = dayOf;
