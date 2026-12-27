@@ -506,3 +506,27 @@ export function isReadDue(data, now) {
   const running = !!data.schedule && !!getStages(data.schedule, toKorea(now)).now?.run;
   return changed || now - data.stateAt >= (running ? 2 : 5) * MIN - 5000;
 }
+
+/** 시간 띠에 그릴 범위와 가동 시간들: 바로 앞의 가동부터 앞으로 두 번째 가동까지 (지난 3시간 ~ 앞으로 7시간 안에서). 없으면 null */
+export function getTrack(s, now) {
+  const runs = segments(s, now).filter((x) => x.run), last = runs.findLast((x) => x.start <= now), next = runs.filter((x) => x.start > now).slice(0, 2);
+  const on = last && (last.end === null || now < last.end), past = on ? runs[runs.indexOf(last) - 1] : last;
+  if (!last && !next.length) return null;
+  const from = Math.max(now - 180 * MIN, Math.min(past?.start ?? Infinity, on ? last.start : Infinity, now - 30 * MIN));
+  const to = Math.min(now + 420 * MIN, Math.max(next.at(-1)?.end ?? 0, on ? last.end ?? now + 60 * MIN : 0, now + 30 * MIN));
+  const items = runs.map((x) => ({ ...x, end: x.end ?? to })).filter((x) => x.end > from && x.start < to);
+  return { from, to, items };
+}
+
+/**
+ * 온도가 어느 쪽으로 움직이는지. points는 [시각, 실내, 난방수], index는 볼 값, back은 비교할 시간(분), since보다 앞의 값은 쓰지 않습니다.
+ * { diff, minutes } 를 돌려주며, 비교할 값이 없으면 null입니다.
+ */
+export function getTrend(points, index, back, since = 0) {
+  const list = points.filter((p) => p[index] != null), last = list.at(-1);
+  if (!last) return null;
+  const from = Math.max(last[0] - back * 1.4 * MIN, since - 9 * 60 * MIN), old = list.filter((p) => p[0] >= from && last[0] - p[0] >= 4 * MIN);
+  if (!old.length) return null;
+  const want = last[0] - back * MIN, first = old.reduce((a, b) => Math.abs(b[0] - want) < Math.abs(a[0] - want) ? b : a);
+  return { diff: last[index] - first[index], minutes: Math.round((last[0] - first[0]) / MIN) };
+}

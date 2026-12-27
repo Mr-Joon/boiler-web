@@ -1,10 +1,10 @@
 // 모니터 화면: 패드나 PC를 가로로 켜 두고 보기만 합니다. 보일러에 명령을 보내지 않습니다.
-import { $, choose, close, current, el, icon, iconEl, open, send, temp } from "./core.js?v=1.11.1";
+import { $, choose, close, current, el, icon, iconEl, open, send, temp } from "./core.js?v=1.12.0";
 import {
-  AWAY, DAY_NAMES, MIN, OFF, ONDOL, ROOM, clock, feelsLike, getAlert, getCard, getFails, getLines, getNows, getOperation, getRemaining, getRuns, getStages, getToday, getTotals,
+  AWAY, DAY_NAMES, MIN, OFF, ONDOL, ROOM, clock, feelsLike, getAlert, getCard, getFails, getLines, getNows, getOperation, getRemaining, getRuns, getStages, getToday, getTotals, getTrack, getTrend,
   lengthText, stageName, startOfDay, toKorea, waterChange, weatherLook, windName,
-} from "./logic.js?v=1.11.1";
-import { awakeText, canAwake, isAwake } from "./awake.js?v=1.11.1";
+} from "./logic.js?v=1.12.0";
+import { awakeText, canAwake, isAwake } from "./awake.js?v=1.12.0";
 
 const DAY = 1440 * MIN, HOUR = 60 * MIN;
 const MODES = { [OFF]: "꺼짐", [ROOM]: "실내난방", [ONDOL]: "온돌", [AWAY]: "외출", "0105": "목욕", "0107": "24시간 예약", "0108": "반복 예약", "0114": "온수전용" };
@@ -52,7 +52,7 @@ function draw() {
   $("mOnline").textContent = problem ? "조회 실패 · 다시 시도 중" : !s ? "확인 중" : `${s.online ? "연결됨" : "연결 끊김"} · ${clock(toKorea(data.stateAt))} 온도`;
   $("mOnline").className = "online " + (!s && !problem ? "" : problem || !s.online ? "off" : "on");
   for (const id of ["mStages", "mNow", "mBottom"]) $(id).classList.toggle("wait", !s);
-  if (!s) return $("mStages").replaceChildren(el("section", { className: "card stage current" }, el("b", { textContent: problem || "불러오는 중..." })));
+  if (!s) return $("mStages").replaceChildren(el("section", { className: `nowbox alone ${problem ? "bad" : "gray"}` }, el("div", { className: "what" }, el("b", { textContent: problem || "불러오는 중..." }))));
   const now = toKorea(Date.now());
   document.body.classList.toggle("cold", s.mode === OFF || s.mode === AWAY);
   drawStages(now);
@@ -62,36 +62,64 @@ function draw() {
   drawChart();
 }
 
-// ---------- 이전 · 지금 · 다음 ----------
-const span = (x) => `${clock(x.start)}~${x.end === null ? "" : clock(x.end)}`;
-const minutes = (x) => x.end === null ? "계속" : lengthText(Math.round((x.end - x.start) / MIN));
+// ---------- 지금 단계: 색칸, 운전 방식, 시간 띠 ----------
+const KINDS_OF = { schedule: ["schedule", "예약 운전"], quick: ["start", "즉시 시작"], manual: ["hand", "직접 조작"], resting: ["power", "예약 쉬는 중"], off: ["close", "예약 안 씀"] };
+const MODE_ICONS = { [OFF]: "power", [ROOM]: "room", [ONDOL]: "ondol", [AWAY]: "away" };
+const badge = (kind, iconName, text) => el("span", { className: `badge ${kind}` }, iconEl(iconName), text);
 
 function drawStages(now) {
-  const s = data.state, schedule = data.schedule, all = points();
-  if (!schedule) return $("mStages").replaceChildren(el("section", { className: "card stage current" }, el("b", { textContent: "예약 서버 확인 불가" }), el("small", { textContent: "잠시 뒤 다시 조회합니다" })));
-  const stages = getStages(schedule, now), operation = getOperation(schedule, now, s, toKorea(data.stateAt)), alert = getAlert(schedule, now, s.online);
-  const box = (name, x, notes, className = "") => el("section", { className: `card stage ${className}` },
-    el("div", { className: "line" }, el("small", { textContent: name, className: "grow" }), el("small", { textContent: x ? span(x) : "" })),
-    el("b", { textContent: x ? stageName(x) : "없음", className: x?.run ? "orange" : "" }), ...notes.filter(Boolean).map((text) => el("small", { textContent: text })));
+  const s = data.state, schedule = data.schedule;
+  const modeText = `${MODES[s.mode] ?? `알 수 없음(${s.mode})`}${s.mode === ONDOL ? ` ${temp(s.ondol)}` : s.mode === ROOM ? ` ${temp(s.room)}` : ""}`, mode = badge("mode", MODE_ICONS[s.mode] ?? "alert", modeText);
+  const panel = (kind, iconName, title, left, note) => el("section", { className: `nowbox ${kind}` }, el("div", { className: "what" }, iconEl(iconName), el("b", { textContent: title })), left ? el("b", { className: "left", textContent: left }) : null, note ? el("small", { textContent: note }) : null);
+  if (!schedule) return $("mStages").replaceChildren(panel("bad", "alert", "예약 확인 불가", "", "예약 서버에 다시 연결하는 중"), el("section", { className: "card track" }, el("div", { className: "line" }, mode)));
 
-  const { before, next, after } = stages, change = before && waterChange(all, before.start, before.end);
-  const first = box("이전", before, before ? [`${minutes(before)} ${before.run ? "가동" : "동안 쉼"}`, change && `난방수 ${change[0]} → ${change[1]}℃`] : []);
-  const last = box("다음", next, next ? [`${minutes(next)} ${next.run ? "가동 예정" : "쉴 예정"}`, after && `이후 ${clock(after.start)} ${stageName(after)}`] : []);
+  const { now: x, next, after } = getStages(schedule, now), operation = getOperation(schedule, now, s, toKorea(data.stateAt)), alert = getAlert(schedule, now, s.online), card = getCard(schedule, now);
+  const kind = !x && !next && operation.kind === "manual" ? "off" : operation.kind, auto = kind === "schedule" || kind === "quick";
+  const left = x?.end ? lengthText(Math.max(1, Math.ceil((x.end - now) / MIN))) : "", until = !left ? "" : !x.run ? `${left} 뒤 가동` : next?.run ? `${left} 뒤 ${stageName(next)}` : `${left} 남음`;
+  const water = s.heatingNow == null ? "" : ` · 난방수 ${s.heatingNow}℃`;
+  const box = alert?.failing ? panel("bad", "alert", alert.title, "", alert.reason)
+    : !s.online ? panel("bad", "alert", "조절기 끊김", until, "온도는 끊기기 전의 값입니다")
+    : kind === "resting" ? panel("gray", MODE_ICONS[s.mode], MODES[s.mode], "", "예약을 건너뛰는 중")
+    : kind === "manual" ? panel("gray", "hand", "직접 조작", modeText, operation.note)
+    : !x ? panel("gray", "stop", next ? "대기 중" : card.title, next ? `${lengthText(Math.ceil((next.start - now) / MIN))} 뒤 가동` : "", next ? "" : modeText)
+    : x.run ? panel("run", "fire", "가동 중", until, isCold(points(), x, now) ? "아직 난방수가 데워지지 않음" : `${stageName(x)}${water}`)
+    : panel("stop", "stop", "멈춤", until, `${clock(x.start)}~${clock(x.end)}`);
 
-  // 지금: 실패가 이어지거나 직접 조작했으면 예약보다 그 상태를 먼저 알립니다.
-  const x = stages.now, card = getCard(schedule, now), out = operation.kind === "manual" || operation.kind === "resting";
-  let title = x ? `${stageName(x)} ${minutes(x)}` : card.title, kind = x?.run ? "run" : "";
-  const notes = [x?.name ?? (x ? "즉시 시작" : ""), `설정 ${MODES[s.mode] ?? `알 수 없음(${s.mode})`} ${s.mode === ONDOL ? temp(s.ondol) : s.mode === ROOM ? temp(s.room) : ""}`];
-  if (alert?.failing) [title, kind, notes[0]] = [alert.title, "bad", alert.reason];
-  else if (!s.online) [title, kind, notes[0]] = ["조절기 연결 끊김", "bad", "온도는 끊기기 전의 값입니다"];
-  else if (out && (x || operation.kind === "resting")) [title, kind, notes[0]] = [operation.kind === "resting" ? MODES[s.mode] : "직접 조작 중", "hand", operation.note];
-  else if (x?.run && isCold(all, x, now)) notes[0] = "아직 난방수가 데워지지 않음";
-  const left = x?.end ? Math.max(1, Math.ceil((x.end - now) / MIN)) : 0, bar = el("progress", { max: 1, value: x?.end ? Math.min(1, (now - x.start) / (x.end - x.start)) : 0, ariaLabel: "지금 단계의 진행" });
-  const middle = el("section", { className: `card stage current ${kind}` },
-    el("div", { className: "line" }, el("small", { textContent: "지금", className: "grow" }), el("small", { textContent: x ? span(x) : "" })),
-    el("div", { className: "line" }, el("b", { textContent: title, className: "grow" }), left ? el("span", { className: "left", textContent: `${lengthText(left)} 남음` }) : null),
-    x?.end ? bar : null, el("div", { className: "line" }, el("small", { textContent: notes[0], className: "grow" }), el("small", { textContent: notes[1] })));
-  $("mStages").replaceChildren(first, middle, last);
+  const name = x?.name ?? next?.name, coming = next?.run ? next : after;
+  const head = el("div", { className: "line" }, badge(kind, ...KINDS_OF[kind]), name && kind !== "off" ? el("b", { className: "name", textContent: name }) : null, mode,
+    x && !x.run && auto && s.mode === ROOM ? el("small", { textContent: "멈춤용 설정" }) : null,
+    el("small", { className: "grow right", textContent: coming ? `다음 ${clock(coming.start)} ${stageName(coming)} · ${coming.end === null ? "계속" : lengthText(Math.round((coming.end - coming.start) / MIN))}` : "" }));
+  const strip = el("div", { className: "strip" }), section = el("section", { className: `card track${auto ? "" : " idle"}` }, head, strip);
+  $("mStages").replaceChildren(box, section);
+  drawStrip(strip, getTrack(schedule, now), now);
+}
+
+/** 가동과 멈춤을 시간 비율대로 놓고 지금 위치를 표시합니다. 좁아서 온도가 들어가지 않는 칸은 시각 옆에 적습니다. */
+function drawStrip(strip, track, now) {
+  if (!track) return strip.append(el("p", { textContent: "앞으로 예정된 가동이 없습니다" }));
+  const { from, to, items } = track, W = strip.clientWidth, font = parseFloat(getComputedStyle(strip).fontSize), x = (t) => (Math.min(to, Math.max(from, t)) - from) / (to - from) * W;
+  const bar = el("div", { className: "bar" }), put = (node, left, width) => { node.style.left = `${left}px`; if (width != null) node.style.width = `${width}px`; return node; };
+  const marks = [], here = x(now);
+  // "지금" 선이 글자를 가리지 않게, 선이 지나는 칸은 더 넓은 쪽에 글자를 놓습니다.
+  const free = (a, w) => here <= a || here >= a + w ? [a, w] : here - a > a + w - here ? [a, here - a - font * .3] : [here + font * .3, a + w - here - font * .3];
+  items.forEach((r, i) => {
+    const a = x(r.start), w = Math.max(3, x(r.end) - a - 1), text = `${r.step.temp}℃`, [ta, tw] = free(a, w), wide = tw > font * 2.6, before = items[i - 1]?.end ?? from;
+    bar.append(put(el("b", { className: r.end <= now ? "past" : r.start <= now ? "on" : "", }), a, w));
+    if (wide) bar.append(put(el("span", { className: r.end <= now ? "past" : "dark", textContent: text }), ta, tw));
+    if (r.start > from) marks.push([0, a, wide ? clock(r.start) : `${clock(r.start)} ${text}`]);
+    if (r.end < to || i === items.length - 1) marks.push([1, x(r.end), clock(r.end)]);
+    const [ga, gw] = free(x(before), a - x(before));
+    if (r.start > before && gw > font * 6.5) bar.append(put(el("span", { textContent: before > from || i ? `멈춤 ${lengthText(Math.round((r.start - before) / MIN))}` : "멈춤" }), ga, gw));
+  });
+  const times = el("div", { className: "times" }), used = [];
+  for (const [, at, text] of marks.sort((a, b) => a[0] - b[0])) { // 시작 시각을 먼저 놓고, 자리가 남으면 끝 시각도 적습니다.
+    const half = text.length * font * .27, center = Math.min(W - half, Math.max(half, at));
+    if (used.some(([c, h]) => Math.abs(c - center) < h + half + font * .3)) continue;
+    used.push([center, half]);
+    times.append(put(el("small", { textContent: text }), center));
+  }
+  strip.append(put(el("b", { className: "pin", textContent: "지금" }), Math.min(W - font * 1.5, Math.max(font * 1.5, here))), bar, times);
+  bar.append(put(el("i", { className: "needle" }), here));
 }
 /** 가동하고 10분이 지났는데 난방수가 오르지 않았으면 true */
 function isCold(all, x, now) {
@@ -100,24 +128,45 @@ function isCold(all, x, now) {
   return !!change && change[1] <= change[0] + 1 && change[1] < x.step.temp - 3;
 }
 
-// ---------- 온도, 날씨, 가동 시간 ----------
+// ---------- 온도계, 날씨, 가동 시간 ----------
+const heatColor = (v) => v < 35 ? "#8FC4F5" : v < 55 ? "#FFD27A" : "#FF9A5C";
+/** 온도계 카드. set은 설정 온도의 흰 선, range는 오늘 최저~최고를 나타내는 띠 */
+function thermo(now, { value, low, high, color, set, range, move: [kind, text], drift, note }) {
+  const ratio = (v) => Math.min(1, Math.max(0, (v - low) / (high - low))), tube = el("div", { className: "tube" }, el("i"));
+  tube.style.setProperty("--ratio", value == null ? 0 : ratio(value));
+  tube.style.setProperty("--color", color);
+  const at = (node, v) => { node.style.setProperty("--at", ratio(v)); return node; };
+  if (set != null) tube.append(at(el("span", { className: "set", textContent: `${set}°` }), set));
+  if (range) { const band = at(el("span", { className: "band" }), range[0]); band.style.setProperty("--to", ratio(range[1])); tube.append(band); if (range[1] > range[0]) tube.append(at(el("span", { className: "end", textContent: `${range[1]}°` }), range[1])); tube.append(at(el("span", { className: "end", textContent: `${range[0]}°` }), range[0])); }
+  return el("section", { className: `card thermo ${now.kind === "old" ? "old" : ""}` }, tube, el("div", {}, el("small", { textContent: now.label }), el("b", { className: now.kind === "cold" ? "cold" : "", textContent: now.text }),
+    el("div", { className: "line" }, now.kind === "old" || !text ? null : el("span", { className: `move ${kind}`, textContent: text }), el("small", { textContent: now.kind === "old" ? "지금 값이 아님" : drift })), el("small", { textContent: note })));
+}
 function drawNow(now) {
   const s = data.state, nows = getNows(s, data.lastWater, data.lastWaterAt, data.readAt), all = points(), today = startOfDay(now);
-  const past = (index, ago) => { const at = data.readAt - ago; const p = all.filter((x) => x[index] != null && Math.abs(x[0] - at) <= 12 * MIN).sort((a, b) => Math.abs(a[0] - at) - Math.abs(b[0] - at))[0]; return p?.[index]; };
-  const range = (index) => { const list = all.filter((x) => x[index] != null && toKorea(x[0]) >= today).map((x) => x[index]); return list.length ? `오늘 ${Math.min(...list)}~${Math.max(...list)}℃` : ""; };
-  const hour = (index) => past(index, HOUR) == null ? "" : `1시간 전 ${past(index, HOUR)}℃`;
-  const big = (name, text, color, kind, notes) => el("section", { className: "card big" }, el("small", { textContent: name }), el("b", { textContent: text, className: `${color} ${kind}` }), ...notes.map((n) => el("small", { textContent: n })));
+  const x = data.schedule && getStages(data.schedule, now).now, running = !!x?.run && s.mode === ONDOL || s.mode === ROOM && s.room > s.roomNow;
+  const range = (index) => { const list = all.filter((p) => p[index] != null && toKorea(p[0]) >= today).map((p) => p[index]); return list.length ? [Math.min(...list), Math.max(...list)] : null; };
+  const rangeText = (r) => !r ? "" : `오늘 ${r[0] === r[1] ? r[0] : `${r[0]}~${r[1]}`}℃`;
+  const drift = (t) => !t ? "" : `${t.minutes < 50 ? `${t.minutes}분` : "1시간"} ${t.diff ? `${t.diff > 0 ? "+" : ""}${t.diff}℃` : "동안"}`;
+  const move = (t, up, same) => !t ? ["", ""] : Math.abs(t.diff) < up[1] ? ["same", same] : t.diff > 0 ? ["up", `▲ ${up[0]}`] : ["down", `▼ ${up[2]}`];
+
+  const wt = getTrend(all, 2, 15, x ? x.start - MIN : 0), rt = getTrend(all, 1, 60), wr = range(2), rr = range(1), waterSet = s.mode === ONDOL ? s.ondol : s.heating, close = running && s.heatingNow != null && waterSet != null && s.heatingNow >= waterSet - 3;
+  const water = thermo(nows.heating, { value: s.heatingNow ?? (nows.heating.kind === "cold" ? 5 : data.lastWater), low: 0, high: Math.max(80, waterSet ?? 0), color: heatColor(s.heatingNow ?? 5), set: waterSet, range: null,
+    move: close ? ["same", "설정 온도 도달"] : move(wt, [running ? "데우는 중" : "오르는 중", 2, "식는 중"], "그대로"), drift: drift(wt),
+    note: running && !close && s.heatingNow != null && waterSet != null ? `설정까지 ${waterSet - s.heatingNow}℃ · 온수 ${temp(s.hot)}` : [rangeText(wr), `온수 ${temp(s.hot)}`].filter(Boolean).join(" · ") });
+  const lows = [s.roomNow - 4, rr?.[0] ?? 99, s.mode === ROOM && s.room > s.roomNow ? s.room : 99], highs = [s.roomNow + 4, rr?.[1] ?? 0, s.mode === ROOM && s.room > s.roomNow ? s.room : 0];
+  const room = thermo(nows.room, { value: s.roomNow, low: Math.min(...lows) - 1, high: Math.max(...highs) + 1, color: "var(--ok)", set: s.mode === ROOM && s.room > s.roomNow ? s.room : null, range: rr,
+    move: move(rt, ["오르는 중", 1, "내려가는 중"], "그대로"), drift: drift(rt), note: rangeText(rr) });
 
   const w = data.weather, look = w ? weatherLook(w.symbol) : null;
   const near = (ago) => { const at = data.readAt - ago, found = (data.outside ?? []).filter(([t]) => Math.abs(t - at) <= 35 * MIN).sort((a, b) => Math.abs(a[0] - at) - Math.abs(b[0] - at))[0]; return found ? `${one(found[1])}℃` : "--"; };
   const outs = (data.outside ?? []).filter(([t]) => toKorea(t) >= today), low = outs.reduce((a, b) => !a || b[1] < a[1] ? b : a, null), high = outs.reduce((a, b) => !a || b[1] > a[1] ? b : a, null);
-  const edge = (x) => x ? `${one(x[1])}℃ (${new Date(toKorea(x[0])).getUTCHours()}시)` : "--";
+  const edge = (name, x) => pair(x ? `${name} ${new Date(toKorea(x[0])).getUTCHours()}시` : name, x ? `${one(x[1])}℃` : "--");
   const weather = el("section", { className: "card outside" }, ...(!w ? [el("small", { textContent: "바깥" }), el("b", { textContent: "날씨 확인 불가" })] : [
     el("div", { className: "sky" }, el("small", { textContent: `바깥 · ${w.place}` }), el("div", { className: "line" }, iconEl(look.icon, `i-${look.icon}`), el("b", { textContent: `${one(w.temp)}℃` })),
       el("small", { textContent: `${look.name} · 체감 ${one(feelsLike(w.temp, w.wind))}℃` })),
-    el("dl", {}, ...pair("습도", `${Math.round(w.humidity)}%`), ...pair("바람", `${windName(w.from)} ${one(w.wind)}m/s`), ...pair("강수", w.rain == null ? "--" : `${one(w.rain)}mm`), ...pair("구름", w.cloud == null ? "--" : `${Math.round(w.cloud)}%`)),
-    el("dl", {}, ...pair("오늘 최고", edge(high)), ...pair("오늘 최저", edge(low)), ...pair("1시간 전", near(HOUR)), ...pair("어제 이맘때", near(DAY))),
-    el("div", { className: "hours" }, ...(w.hours ?? []).filter((_, i) => i % 3 === 0).slice(0, 7).map(([at, t, symbol]) => { const sky = weatherLook(symbol); return el("span", {}, el("small", { textContent: `${new Date(toKorea(at)).getUTCHours()}시` }), iconEl(sky.icon, `i-${sky.icon}`), el("b", { textContent: `${Math.round(t) + 0}°` })); })),
+    el("dl", {}, ...pair("습도", `${Math.round(w.humidity)}%`), ...pair("바람", `${windName(w.from)} ${one(w.wind)}m/s`), ...pair("강수", w.rain == null ? "--" : `${one(w.rain)}mm`)),
+    el("dl", {}, ...edge("최고", high), ...edge("최저", low), ...pair("1시간 전", near(HOUR))),
+    el("div", { className: "hours" }, ...(w.hours ?? []).filter((_, i) => i % 3 === 0).slice(0, 5).map(([at, t, symbol]) => { const sky = weatherLook(symbol); return el("span", {}, el("small", { textContent: `${new Date(toKorea(at)).getUTCHours()}시` }), iconEl(sky.icon, `i-${sky.icon}`), el("b", { textContent: `${Math.round(t) + 0}°` })); })),
   ]));
 
   const totals = getTotals(data.days, data.logs, now), done = getToday(data.logs ?? [], now), left = data.schedule ? getRemaining(data.schedule, now, s.mode) : 0;
@@ -126,8 +175,7 @@ function drawNow(now) {
     ...pair("오늘", `${lengthText(done.minutes)} · ${done.count}번`, "orange"), ...pair("오늘 예상", lengthText(done.minutes + left)), ...pair("어제", yesterday ? lengthText(yesterday.minutes) : "--"),
     ...pair("이번 주", totals ? lengthText(totals.week.minutes) : "--"), ...pair("이번 달", totals ? lengthText(totals.month.minutes) : "--")));
   $("mNow").replaceChildren(
-    big(nows.room.label, nows.room.text, "green", nows.room.kind, [hour(1), range(1)]),
-    big(nows.heating.label, nows.heating.text, "orange", nows.heating.kind, [`설정 ${temp(s.mode === ONDOL ? s.ondol : s.heating)} · 온수 ${temp(s.hot)}`, range(2) || hour(2)]), weather, runs);
+    water, room, weather, runs);
 }
 
 // ---------- 상태와 로그 ----------
@@ -237,7 +285,7 @@ function drawChart() {
     for (const p of far || +period <= 6 ? inside : inside.slice(-1)) add("circle", { cx: x(p[0]), cy: y(p[1]), r: p === inside.at(-1) ? font * .28 : font * .16, fill: COLORS[key] });
   }
 }
-new ResizeObserver(() => { if (current() === "monitor") drawChart(); }).observe($("mSvg"));
+new ResizeObserver(() => { if (current() !== "monitor" || !data?.state) return; drawStages(toKorea(Date.now())); drawChart(); }).observe($("mSvg"));
 
 // ---------- 시계 ----------
 let minute = "";
