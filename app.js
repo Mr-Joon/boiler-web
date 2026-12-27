@@ -1,14 +1,14 @@
 // 로그인과 첫 화면
-import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.11.0";
-import { AWAY, OFF, ONDOL, ROOM, clock, getAlert, getCard, getHeat, getLastRun, getNows, getOperation, getRemaining, getTotals, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.11.0";
-import { logRow, openData, openLog } from "./records.js?v=1.11.0";
-import { hasChart, showTemps } from "./temps.js?v=1.11.0";
-import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.11.0";
-import { ITEMS, openSettings, setLimits, whenSettingsClosed } from "./settings.js?v=1.11.0";
-import { openBills } from "./bills.js?v=1.11.0";
-import { addPoint, openMonitor, showMonitor } from "./monitor.js?v=1.11.0";
-import "./awake.js?v=1.11.0";
-import { checkUpdate } from "./update.js?v=1.11.0";
+import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.11.1";
+import { AWAY, OFF, ONDOL, ROOM, clock, getAlert, getCard, getHeat, getLastRun, getNows, getOperation, getRemaining, getTotals, isReadDue, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.11.1";
+import { logRow, openData, openLog } from "./records.js?v=1.11.1";
+import { hasChart, showTemps } from "./temps.js?v=1.11.1";
+import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.11.1";
+import { ITEMS, openSettings, setLimits, whenSettingsClosed } from "./settings.js?v=1.11.1";
+import { openBills } from "./bills.js?v=1.11.1";
+import { addPoint, openMonitor, showMonitor, whenMonitorClosed } from "./monitor.js?v=1.11.1";
+import "./awake.js?v=1.11.1";
+import { checkUpdate } from "./update.js?v=1.11.1";
 
 const REFRESH = 60_000; // 화면이 보일 때 1분마다 조회
 
@@ -46,35 +46,50 @@ let reading = false; // 처음이거나 조회를 직접 눌러 기다리는 중
 /**
  * 버튼을 잠그지 않고 조용히 조회합니다. 그동안 명령을 보냈거나 온도를 고치는 중이면, 옛날 값이 덮지 않도록 결과를 버립니다.
  * byUser: 조회를 직접 누름, keepMessage: 명령의 결과 안내를 남겨 둠
+ * light: 모니터 화면에서 귀뚜라미에 묻지 않고 우리 서버의 내용만 읽음 (정하지 않으면 필요한지 스스로 판단)
  */
-async function refresh({ byUser = false, keepMessage = false } = {}) {
+async function refresh({ byUser = false, keepMessage = false, light = null } = {}) {
   if (busy) return;
   const before = sent, mine = ++reads, isOld = () => before !== sent || mine !== reads || pending || isAsking();
+  const monitor = current() === "monitor", again = light !== null; // 이어서 한 번 더 읽는 중이면 또 이어 가지 않습니다.
+  light = monitor && !byUser && (light ?? (!problem && !isReadDue(data, Date.now())));
   if (byUser || !data) {
     reading = true;
     if (!keepMessage) say("조회 중...");
     show();
   }
+  let more = null;
   try {
-    const monitor = current() === "monitor";
-    const next = await send(monitor ? { action: "home", temps: true, monitor } : hasChart() ? { action: "home", temps: true } : { action: "home" });
+    const next = await send(monitor ? { action: "home", temps: true, monitor, light } : hasChart() ? { action: "home", temps: true } : { action: "home" });
     if (isOld()) return;
     next.temps ??= data?.temps; // 그래프를 읽지 못했으면 이전 그래프를 둡니다.
     next.outside ??= data?.outside;
+    next.stateAt = next.readAt;
+    if (light) {
+      const saved = next.sample?.at > data.stateAt ? next.sample : null; // 예약 서버가 더 나중에 읽은 상태가 있으면 씁니다.
+      next.state = { ...data.state, ...saved?.state };
+      next.stateAt = saved?.at ?? data.stateAt;
+    }
     data = next;
-    problem = "";
-    addPoint(next.state, next.readAt);
+    if (!light) {
+      problem = "";
+      addPoint(next.state, next.readAt);
+      fails = 0;
+    } else if (!again && isReadDue(data, Date.now())) more = false; // 방금 단계가 바뀐 것을 알았으면 상태도 바로 읽습니다.
     setLimits(next.limits);
-    fails = 0;
     if (!keepMessage) say("");
   } catch (e) {
-    if (!isOld()) problem = e.message;
+    if (!isOld()) {
+      if (!light || !again) problem = e.message;
+      if (monitor && !light && data && e.code !== "login") more = true; // 귀뚜라미가 답하지 않아도 로그와 예약은 새로 읽습니다.
+    }
     // 자동 조회가 한 번 실패한 것은 알리지 않습니다. 이전 내용은 그대로 둡니다.
     if (!isOld() && (byUser || !data || ++fails >= 2)) say(e.message, "error");
   } finally {
     if (mine === reads) reading = false;
     if (!busy) show();
   }
+  if (more !== null && mine === reads && current() === "monitor") await refresh({ light: more, keepMessage: true });
 }
 
 /** 명령을 보내고 결과를 표시한 뒤, 기록과 예약까지 새로 읽습니다. */
@@ -83,7 +98,7 @@ async function command(body, before) {
   await run(async () => {
     say(before);
     const result = await send(body);
-    data = { ...data, ...result };
+    data = { ...data, ...result, stateAt: result.readAt };
     setLimits(result.limits);
     done = result.text ? `${result.text} 확인됨` : body.action === "start" ? "시작했습니다" : "모두 정지했습니다";
     say(`${done} · 조절기 화면도 확인해 주세요`, "ok");
@@ -243,6 +258,7 @@ $("navBills").onclick = go(openBills);
 $("openBills").onclick = openBills; // 데이터 화면 위에 엽니다.
 $("openSettings").onclick = $("navSettings").onclick = go(openSettings);
 whenSettingsClosed(() => refresh());
+whenMonitorClosed(() => refresh());
 $("navMonitor").onclick = $("openMonitorButton").onclick = go(() => { openMonitor(); show(); refresh(); });
 $("openSchedule").onclick = $("scheduleCard").onclick = go(openSchedule);
 $("openLog").onclick = $("recent").onclick = go(openLog);
@@ -284,7 +300,7 @@ function show() {
   if (s) {
     const off = s.mode === OFF;
     document.body.classList.toggle("cold", off || s.mode === AWAY);
-    $("online").textContent = `${s.online ? "연결됨" : "연결 끊김"} ${clock(toKorea(data.readAt))}`;
+    $("online").textContent = `${s.online ? "연결됨" : "연결 끊김"} ${clock(toKorea(data.stateAt))}`;
     $("online").className = "online " + (s.online ? "on" : "off");
     $("power").lastElementChild.textContent = off ? "켜기" : "끄기";
     $("power").classList.toggle("white", off);
@@ -389,7 +405,7 @@ function showSchedule() {
     $("scheduleIcon").className = "";
     return;
   }
-  const card = getCard(s, now), { kind, note } = getOperation(s, now, data.state, toKorea(data.readAt));
+  const card = getCard(s, now), { kind, note } = getOperation(s, now, data.state, toKorea(data.stateAt));
   const on = card.badge !== "", running = card.badge === "가동 중";
   const out = on && (kind === "manual" || kind === "resting"); // 예약의 진행 대신 언제 예약으로 돌아가는지 보여 줍니다.
 

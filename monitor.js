@@ -1,10 +1,10 @@
 // 모니터 화면: 패드나 PC를 가로로 켜 두고 보기만 합니다. 보일러에 명령을 보내지 않습니다.
-import { $, choose, close, current, el, icon, iconEl, open, send, temp } from "./core.js?v=1.11.0";
+import { $, choose, close, current, el, icon, iconEl, open, send, temp } from "./core.js?v=1.11.1";
 import {
   AWAY, DAY_NAMES, MIN, OFF, ONDOL, ROOM, clock, feelsLike, getAlert, getCard, getFails, getLines, getNows, getOperation, getRemaining, getRuns, getStages, getToday, getTotals,
   lengthText, stageName, startOfDay, toKorea, waterChange, weatherLook, windName,
-} from "./logic.js?v=1.11.0";
-import { awakeText, canAwake, isAwake } from "./awake.js?v=1.11.0";
+} from "./logic.js?v=1.11.1";
+import { awakeText, canAwake, isAwake } from "./awake.js?v=1.11.1";
 
 const DAY = 1440 * MIN, HOUR = 60 * MIN;
 const MODES = { [OFF]: "꺼짐", [ROOM]: "실내난방", [ONDOL]: "온돌", [AWAY]: "외출", "0105": "목욕", "0107": "24시간 예약", "0108": "반복 예약", "0114": "온수전용" };
@@ -13,17 +13,19 @@ const COLORS = { water: "#FFB27A", room: "#7BE0B8", outside: "#A9CBFF" };
 const one = (v) => (Math.round(v * 10) / 10 + 0).toFixed(1); // "-0.0"으로 보이지 않게 합니다.
 
 let data = null, problem = "", period = "6", filter = "all";
-let live = [];                        // 화면을 켜 둔 동안 1분마다 받은 [시각, 실내, 난방수]
+let live = [];                        // 화면을 켜 둔 동안 직접 읽은 [시각, 실내, 난방수]
 const long = { "7d": null, "30d": null }; // 서버에서 묶어 준 기간별 온도
 let loading = "";
 
 export function openMonitor() {
-  open({ id: "monitor", url: "#monitor" });
+  open({ id: "monitor", url: "#monitor", closed: () => onClosed() });
   draw();
 }
+let onClosed = () => {};
+export const whenMonitorClosed = (action) => { onClosed = action; };
 $("mHome").onclick = () => close();
 
-/** 조회할 때마다 받은 값을 그래프에 바로 더합니다. */
+/** 귀뚜라미에서 직접 읽은 값을 그래프에 바로 더합니다. */
 export function addPoint(state, readAt) {
   if (state.online) live.push([readAt, state.roomNow, state.heatingNow]);
   live = live.filter(([at]) => at > readAt - DAY);
@@ -47,7 +49,7 @@ function draw() {
   $("mPeriod").replaceChildren(choose(PERIODS, period, (v) => { period = v; draw(); }));
   $("mFilter").replaceChildren(choose([["all", "전체"], ["fail", "에러"], ["schedule", "예약"], ["app", "직접"]], filter, (v) => { filter = v; draw(); }));
   const s = data?.state;
-  $("mOnline").textContent = problem ? "조회 실패 · 다시 시도 중" : !s ? "확인 중" : `${s.online ? "연결됨" : "연결 끊김"} · ${clock(toKorea(data.readAt))} 조회`;
+  $("mOnline").textContent = problem ? "조회 실패 · 다시 시도 중" : !s ? "확인 중" : `${s.online ? "연결됨" : "연결 끊김"} · ${clock(toKorea(data.stateAt))} 온도`;
   $("mOnline").className = "online " + (!s && !problem ? "" : problem || !s.online ? "off" : "on");
   for (const id of ["mStages", "mNow", "mBottom"]) $(id).classList.toggle("wait", !s);
   if (!s) return $("mStages").replaceChildren(el("section", { className: "card stage current" }, el("b", { textContent: problem || "불러오는 중..." })));
@@ -67,7 +69,7 @@ const minutes = (x) => x.end === null ? "계속" : lengthText(Math.round((x.end 
 function drawStages(now) {
   const s = data.state, schedule = data.schedule, all = points();
   if (!schedule) return $("mStages").replaceChildren(el("section", { className: "card stage current" }, el("b", { textContent: "예약 서버 확인 불가" }), el("small", { textContent: "잠시 뒤 다시 조회합니다" })));
-  const stages = getStages(schedule, now), operation = getOperation(schedule, now, s, toKorea(data.readAt)), alert = getAlert(schedule, now, s.online);
+  const stages = getStages(schedule, now), operation = getOperation(schedule, now, s, toKorea(data.stateAt)), alert = getAlert(schedule, now, s.online);
   const box = (name, x, notes, className = "") => el("section", { className: `card stage ${className}` },
     el("div", { className: "line" }, el("small", { textContent: name, className: "grow" }), el("small", { textContent: x ? span(x) : "" })),
     el("b", { textContent: x ? stageName(x) : "없음", className: x?.run ? "orange" : "" }), ...notes.filter(Boolean).map((text) => el("small", { textContent: text })));

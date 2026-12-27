@@ -495,3 +495,14 @@ export function getFails(logs, now) {
   return { count: list.length, last: list.length ? clock(toKorea(list[0].at)) : "" };
 }
 export const startOfDay = dayOf;
+
+/**
+ * 모니터가 귀뚜라미에 새로 물어볼 때인지. 가동 중에는 2분, 그 외에는 5분이 지나야 묻습니다.
+ * 예약 서버가 저장한 상태도 stateAt에 반영되므로, 그것으로 충분하면 따로 묻지 않습니다. 단계가 바뀐 뒤의 상태를 아직 모르면 바로 묻습니다.
+ */
+export function isReadDue(data, now) {
+  if (!data?.state) return true;
+  const log = (data.logs ?? []).find((l) => l.source !== "app" && l.ok && /℃ 시작|난방 멈춤/.test(l.message)), changed = log && Date.parse(log.at) > data.stateAt;
+  const running = !!data.schedule && !!getStages(data.schedule, toKorea(now)).now?.run;
+  return changed || now - data.stateAt >= (running ? 2 : 5) * MIN - 5000;
+}

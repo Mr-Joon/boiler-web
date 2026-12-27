@@ -1,5 +1,5 @@
 // 여러 화면이 함께 쓰는 기능: 서버 통신, 확인 창, 화면 이동, 화면 부품
-export const VERSION = "웹 v1.11.0";
+export const VERSION = "웹 v1.11.1";
 const SERVER = "https://dywuixdcpvvqeftsqtzl.supabase.co/functions/v1/boiler-web";
 const TOKEN = "boiler-token";
 
