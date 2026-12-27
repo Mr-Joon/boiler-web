@@ -1,14 +1,14 @@
 // 로그인과 첫 화면
-import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.12.1";
-import { AWAY, OFF, ONDOL, ROOM, clock, getAlert, getCard, getHeat, getLastRun, getNows, getOperation, getRemaining, getTotals, isReadDue, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.12.1";
-import { logRow, openData, openLog } from "./records.js?v=1.12.1";
-import { hasChart, showTemps } from "./temps.js?v=1.12.1";
-import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.12.1";
-import { ITEMS, openSettings, setLimits, whenSettingsClosed } from "./settings.js?v=1.12.1";
-import { openBills } from "./bills.js?v=1.12.1";
-import { addPoint, openMonitor, showMonitor, whenMonitorClosed } from "./monitor.js?v=1.12.1";
-import "./awake.js?v=1.12.1";
-import { checkUpdate } from "./update.js?v=1.12.1";
+import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.12.2";
+import { AWAY, OFF, ONDOL, ROOM, clock, getAlert, getCard, getHeat, getLastRun, getNows, getOperation, getRemaining, getTotals, isReadDue, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.12.2";
+import { logRow, openData, openLog } from "./records.js?v=1.12.2";
+import { hasChart, showTemps } from "./temps.js?v=1.12.2";
+import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.12.2";
+import { ITEMS, openSettings, setLimits, whenSettingsClosed } from "./settings.js?v=1.12.2";
+import { openBills } from "./bills.js?v=1.12.2";
+import { addPoint, openMonitor, showMonitor, whenMonitorClosed } from "./monitor.js?v=1.12.2";
+import "./awake.js?v=1.12.2";
+import { checkUpdate } from "./update.js?v=1.12.2";
 
 const REFRESH = 60_000; // 화면이 보일 때 1분마다 조회
 
