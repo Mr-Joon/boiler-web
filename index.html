@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- 이 화면은 우리 서버하고만 통신할 수 있습니다. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; manifest-src 'self'; connect-src https://dywuixdcpvvqeftsqtzl.supabase.co; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; manifest-src 'self'; connect-src 'self' https://dywuixdcpvvqeftsqtzl.supabase.co; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#5E3494">
@@ -15,8 +15,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=1.6.0">
-<script type="module" src="app.js?v=1.6.0"></script>
+<link rel="stylesheet" href="style.css?v=1.7.0">
+<script type="module" src="app.js?v=1.7.0"></script>
 </head>
 <body>
 <noscript>자바스크립트를 켜 주세요.</noscript>
@@ -46,13 +46,18 @@
 <!-- 첫 화면 -->
 <main id="home" class="page" hidden>
   <header>
-    <div class="grow name"><h1>보일러 제어</h1><small id="version"></small><div id="online" class="online">확인 중</div></div>
+    <div class="grow name"><h1>보일러 제어</h1><small id="version"></small><button id="updateBadge" class="badge running" hidden>업데이트</button><div id="online" class="online">확인 중</div></div>
     <button id="logout" class="plain" aria-label="로그아웃"><i data-icon="logout"></i></button>
     <button id="refreshTop" class="button small"><i data-icon="refresh"></i>조회</button>
     <button id="power" class="button small"><i data-icon="power"></i><span>전원</span></button>
   </header>
 
-  <section class="card weather">
+  <!-- 새 버전이 있으면 고를 때까지 날씨 자리에 보입니다. -->
+  <section id="update" class="card update" hidden>
+    <i data-icon="download"></i><div class="grow"><b>신규 업데이트<span class="wide">가 있습니다</span></b><small><span id="updateText"></span><span class="wide"> · 로그인은 유지됩니다</span></small></div>
+    <button id="updateLater" class="button small">나중에</button><button id="updateNow" class="button small main">업데이트</button>
+  </section>
+  <section id="weather" class="card weather">
     <i id="weatherIcon" data-icon="cloudy"></i>
     <b id="weatherTemp">--</b>
     <div class="grow"><span id="weatherName">날씨 확인 중</span><small id="weatherPlace">MET Norway</small></div>

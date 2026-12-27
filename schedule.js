@@ -1,9 +1,9 @@
 // 예약 화면: 즐겨찾기 목록 → 즐겨찾기 편집 → 단계 편집. 저장을 눌러야 서버에 적용됩니다.
-import { $, ask, button, choose, close, el, icon, open, send, stepRow, temp, toggle } from "./core.js?v=1.6.0";
+import { $, ask, button, choose, close, el, icon, open, send, stepRow, temp, toggle } from "./core.js?v=1.7.0";
 import {
   DAY_NAMES, MAX_NAME, MAX_STEPS, afterText, checkFavorite, checkSchedule, conflictsOf, dayExpect, daysText, describe, favoriteDays, fillName, fullRepeatText, getHandovers, isRepeat,
   lengthText, minuteText, setEnd, shortTime, stepMinutes, stepRuns, stepTimeText, summaryText, toKorea, weekExpect,
-} from "./logic.js?v=1.6.0";
+} from "./logic.js?v=1.7.0";
 
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 const byStart = (steps) => [...steps].sort((a, b) => a.start - b.start);
@@ -75,7 +75,7 @@ async function work(before, body, after) {
     show();
   }
 }
-// 예약은 첫 화면 내용에 함께 들어 있습니다.
+// 예약은 우리 서버에 있어, 귀뚜라미 서버에 문제가 있어도 볼 수 있습니다.
 async function load() {
   $("scheduleReload").hidden = true;
   if (busy) return;
@@ -83,9 +83,7 @@ async function load() {
   say("불러오는 중...");
   show();
   try {
-    const home = await send({ action: "home" });
-    if (!home.schedule) throw new Error("예약 서버에 연결하지 못했습니다.");
-    saved = home.schedule;
+    saved = await send({ action: "get" });
     schedule = structuredClone(saved);
     changed = false;
     say("");

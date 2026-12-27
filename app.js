@@ -1,9 +1,10 @@
 // 로그인과 첫 화면
-import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.6.0";
-import { AWAY, OFF, ONDOL, ROOM, clock, getCard, getHeat, getLastRun, getOperation, getRemaining, getTotals, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.6.0";
-import { logRow, openData, openLog } from "./records.js?v=1.6.0";
-import { hasChart, showTemps } from "./temps.js?v=1.6.0";
-import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.6.0";
+import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.7.0";
+import { AWAY, OFF, ONDOL, ROOM, clock, getCard, getHeat, getLastRun, getOperation, getRemaining, getTotals, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.7.0";
+import { logRow, openData, openLog } from "./records.js?v=1.7.0";
+import { hasChart, showTemps } from "./temps.js?v=1.7.0";
+import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.7.0";
+import { checkUpdate } from "./update.js?v=1.7.0";
 
 const REFRESH = 60_000; // 화면이 보일 때 1분마다 조회
 
@@ -17,7 +18,7 @@ const MODE_NAMES = { [OFF]: "꺼짐", [ROOM]: "실내난방", [ONDOL]: "온돌",
 const round = (v) => Math.round(v) + 0; // "-0℃"로 보이지 않게 합니다.
 
 let data = null;     // 서버에서 받은 첫 화면 내용
-let tab = "heat";    // 다이얼로 조절하는 항목: heat, hot, heating
+let tab = "heat";    // 막대로 조절하는 항목: heat, hot, heating
 let pending = null;  // 확인을 기다리는 온도
 let busy = false;
 
@@ -285,13 +286,13 @@ function show() {
     button.disabled = !on && (busy || !s?.online || s.mode === OFF);
   }
   showHeat();
-  showDial();
+  showSlider();
   showWeather(data?.weather);
   showSchedule();
   if (data) showTemps(data.temps, data.logs, data.readAt);
 }
 
-function showDial() {
+function showSlider() {
   const s = data?.state, key = dialItem(), item = ITEMS[key], ondol = s?.mode === ONDOL;
   const values = { heat: isHeating() ? s[ondol ? "ondol" : "room"] : null, hot: s?.hot, heating: s?.heating };
   for (const button of $("tabs").children) {
@@ -329,7 +330,6 @@ function showDial() {
     $("markText").textContent = `현재 ${nowTemp}°`;
   }
 }
-
 
 function showWeather(w) {
   if (!data) return;
@@ -409,11 +409,16 @@ function showSchedule() {
 }
 
 // ---------- 시작 ----------
-const autoRefresh = () => { if (!document.hidden && current() === "home" && !pending && !isAsking()) refresh(); };
+const autoRefresh = () => {
+  if (document.hidden) return;
+  checkUpdate();
+  if (current() === "home" && !pending && !isAsking()) refresh();
+};
 setInterval(autoRefresh, REFRESH);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { if (!busy) cancel(); } // 확인하지 않고 벗어나면 변경을 취소합니다.
   else if (data && Date.now() - data.readAt > 20_000) autoRefresh();
+  else checkUpdate();
 });
 
 for (const node of document.querySelectorAll("[data-icon]")) node.textContent = icon(node.dataset.icon);
@@ -424,3 +429,4 @@ say("");
 if (window.top !== window.self) document.body.replaceChildren(); // 다른 사이트 안에 숨겨서 누르게 하는 것을 막습니다.
 else if (getToken()) openHome();
 else openLogin();
+checkUpdate();
