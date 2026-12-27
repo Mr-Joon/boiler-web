@@ -1,11 +1,12 @@
 // 로그인과 첫 화면
-import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.9.1";
-import { AWAY, OFF, ONDOL, ROOM, clock, getAlert, getCard, getHeat, getLastRun, getNows, getOperation, getRemaining, getTotals, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.9.1";
-import { logRow, openData, openLog } from "./records.js?v=1.9.1";
-import { hasChart, showTemps } from "./temps.js?v=1.9.1";
-import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.9.1";
-import { ITEMS, openSettings, setLimits, whenSettingsClosed } from "./settings.js?v=1.9.1";
-import { checkUpdate } from "./update.js?v=1.9.1";
+import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.10.0";
+import { AWAY, OFF, ONDOL, ROOM, clock, getAlert, getCard, getHeat, getLastRun, getNows, getOperation, getRemaining, getTotals, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.10.0";
+import { logRow, openData, openLog } from "./records.js?v=1.10.0";
+import { hasChart, showTemps } from "./temps.js?v=1.10.0";
+import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.10.0";
+import { ITEMS, openSettings, setLimits, whenSettingsClosed } from "./settings.js?v=1.10.0";
+import { openBills } from "./bills.js?v=1.10.0";
+import { checkUpdate } from "./update.js?v=1.10.0";
 
 const REFRESH = 60_000; // 화면이 보일 때 1분마다 조회
 
@@ -225,6 +226,8 @@ $("navSchedule").onclick = go(openSchedule);
 $("navLog").onclick = go(openLog);
 const openRuns = (period) => go(() => openData(data && getTotals(data.days, data.logs, toKorea(Date.now())), period));
 $("navData").onclick = openRuns("week");
+$("navBills").onclick = go(openBills);
+$("openBills").onclick = openBills; // 데이터 화면 위에 엽니다.
 $("openSettings").onclick = $("navSettings").onclick = go(openSettings);
 whenSettingsClosed(() => refresh());
 $("openSchedule").onclick = $("scheduleCard").onclick = go(openSchedule);

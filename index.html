@@ -15,8 +15,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=1.9.1">
-<script type="module" src="app.js?v=1.9.1"></script>
+<link rel="stylesheet" href="style.css?v=1.10.0">
+<script type="module" src="app.js?v=1.10.0"></script>
 </head>
 <body>
 <noscript>자바스크립트를 켜 주세요.</noscript>
@@ -40,6 +40,7 @@
   <button id="navSchedule"><i data-icon="schedule"></i>예약</button>
   <button id="navLog"><i data-icon="history"></i>기록</button>
   <button id="navData"><i data-icon="data"></i>데이터</button>
+  <button id="navBills"><i data-icon="bill"></i>요금</button>
   <button id="navSettings"><i data-icon="settings"></i>설정</button>
   <button id="navLogout"><i data-icon="logout"></i>로그아웃</button>
 </nav>
@@ -160,13 +161,33 @@
     <section class="card block" id="runs"><div class="line"><b class="grow">가동 시간</b><div id="runsPeriod"></div></div><p id="runsTotal"></p><div id="runsBars" class="bars"></div><small id="runsHint"></small></section>
     <section class="card block"><b>자동 수집</b><p id="collect" class="lines">확인 중</p><small>서버가 실내·난방수 온도를 5~10분마다, 날씨를 1시간마다 기록합니다.</small></section>
     <section class="card block"><b>지금 어떠세요?</b><div id="feelButtons" class="actions"></div><small id="feelLast"></small></section>
-    <section class="card block"><b>연료</b><div id="fuelTypes"></div>
-      <form id="fuelForm" class="block" hidden><small id="fuelHint"></small>
-        <div class="fields"><input id="fuelDate" type="date" aria-label="날짜" required><input id="fuelAmount" inputmode="decimal" aria-label="사용량" maxlength="10" autocomplete="off"><input id="fuelCost" inputmode="numeric" aria-label="금액" placeholder="금액(원), 선택" maxlength="11" autocomplete="off"></div>
-        <button id="fuelSave" class="button main"><i data-icon="save"></i>기록 저장</button></form>
-      <ul id="fuelList"></ul></section>
+    <button id="openBills" class="button"><i data-icon="bill"></i>요금 보기 · 청구서 기록</button>
   </div>
   <footer><p id="dataMessage" class="message" role="status"></p></footer>
+</main>
+
+<!-- 요금 -->
+<main id="bills" class="page" hidden>
+  <header><button class="button small" data-back><i data-icon="back"></i>뒤로</button><h1 class="grow">요금 (LPG)</h1></header>
+  <div class="body" id="billsBody" hidden>
+    <section class="card block" id="billsEmpty"><b>청구서를 넣어 주세요</b><p class="lines">사용 기간과 청구 금액을 넣으면 가동 시간으로 오늘, 이번 주, 이번 달, 올해 요금을 예상합니다.</p><button id="billAddFirst" class="button main"><i data-icon="plus"></i>첫 청구서 넣기</button></section>
+    <section class="card block" id="costs"><div class="line"><b class="grow">예상 요금</b><small id="costRate"></small></div><div id="costBoxes"></div><small id="costNote" class="lines"></small><small>온수와 가스레인지 사용량이 섞여 있어 실제와 차이가 날 수 있습니다.</small></section>
+    <section class="card block" id="units"><div class="line"><b class="grow">1㎥당 요금</b><small id="unitChange"></small></div><div id="unitBars"></div><small id="baseChange"></small></section>
+    <section class="card block" id="billCard"><div class="line"><b class="grow">청구서</b><small>누르면 고치기</small></div><ul id="billList"></ul></section>
+  </div>
+  <footer><p id="billsMessage" class="message" role="status"></p><div class="actions"><button id="billAdd" class="button main"><i data-icon="plus"></i>청구서 추가</button></div></footer>
+</main>
+
+<!-- 청구서 편집 -->
+<main id="bill" class="page" hidden>
+  <header><button class="button small" data-back><i data-icon="back"></i>뒤로</button><h1 class="grow" id="billTitle">청구서 추가</h1></header>
+  <form class="body" id="billForm" novalidate>
+    <section class="card block"><b>사용 기간</b><div class="pair"><label>시작일<input id="billStart" type="date"></label><label>끝일<input id="billEnd" type="date"></label></div></section>
+    <section class="card block"><b>금액</b><div class="pair"><label>청구 금액(원)<input id="billAmount" inputmode="numeric" maxlength="11" autocomplete="off"></label><label>기본요금(원)<input id="billBase" inputmode="numeric" maxlength="11" autocomplete="off"></label></div></section>
+    <section class="card block"><b>사용량</b><div class="pair"><label>사용량(㎥)<input id="billUsage" inputmode="decimal" maxlength="9" autocomplete="off"></label><label>1㎥당 요금(원)<input id="billUnit" inputmode="decimal" maxlength="9" autocomplete="off"></label></div><small>둘 중 하나만 적으면 나머지는 자동으로 계산합니다.</small><small id="billSum" class="orange"></small></section>
+    <button id="billDelete" type="button" class="button"><i data-icon="remove"></i>삭제</button>
+  </form>
+  <footer><p id="billMessage" class="message" role="status"></p><div class="actions"><button id="billCancel" class="button">취소</button><button id="billSave" form="billForm" class="button main wide"><i data-icon="save"></i>저장</button></div></footer>
 </main>
 
 <!-- 설정 -->

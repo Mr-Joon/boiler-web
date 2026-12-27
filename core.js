@@ -1,5 +1,5 @@
 // 여러 화면이 함께 쓰는 기능: 서버 통신, 확인 창, 화면 이동, 화면 부품
-export const VERSION = "웹 v1.9.1";
+export const VERSION = "웹 v1.10.0";
 const SERVER = "https://dywuixdcpvvqeftsqtzl.supabase.co/functions/v1/boiler-web";
 const TOKEN = "boiler-token";
 
@@ -7,7 +7,7 @@ const ICONS = {
   room: 0xF156D, ondol: 0xF1AAF, away: 0xF158C, power: 0xF0425, hot: 0xF09A1, heating: 0xF0438, home: 0xF0F55, water: 0xF1A86, start: 0xF040D, stop: 0xF0667,
   schedule: 0xF16E1, history: 0xF02DA, data: 0xF012A, refresh: 0xF0450, minus: 0xF0374, plus: 0xF0415, check: 0xF012C, close: 0xF0156, logout: 0xF0343, hand: 0xF0741,
   back: 0xF004D, previous: 0xF0141, next: 0xF0142, edit: 0xF0CB6, copy: 0xF018F, remove: 0xF0A7A, save: 0xF0818,
-  cold: 0xF0717, good: 0xF01F5, fire: 0xF0238, download: 0xF01DA, settings: 0xF08BB, alert: 0xF002A, gas: 0xF1A5A, lpg: 0xF0647, oil: 0xF0EB8,
+  cold: 0xF0717, good: 0xF01F5, fire: 0xF0238, download: 0xF01DA, settings: 0xF08BB, bill: 0xF19DC, alert: 0xF002A, gas: 0xF1A5A, lpg: 0xF0647, oil: 0xF0EB8,
   sunny: 0xF0599, night: 0xF0594, partly: 0xF0595, partlyNight: 0xF0F31, cloudy: 0xF0590, fog: 0xF0591, rain: 0xF0597, snow: 0xF0598, sleet: 0xF067F, thunder: 0xF067E, none: 0xF0164,
 };
 export const $ = (id) => document.getElementById(id);
