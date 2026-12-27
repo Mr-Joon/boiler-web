@@ -1,9 +1,9 @@
 // 로그인과 첫 화면
-import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.5.0";
-import { AWAY, OFF, ONDOL, ROOM, clock, getCard, getLastRun, getOperation, getRemaining, getTotals, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.5.0";
-import { logRow, openData, openLog } from "./records.js?v=1.5.0";
-import { hasChart, showTemps } from "./temps.js?v=1.5.0";
-import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.5.0";
+import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.6.0";
+import { AWAY, OFF, ONDOL, ROOM, clock, getCard, getHeat, getLastRun, getOperation, getRemaining, getTotals, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.6.0";
+import { logRow, openData, openLog } from "./records.js?v=1.6.0";
+import { hasChart, showTemps } from "./temps.js?v=1.6.0";
+import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.6.0";
 
 const REFRESH = 60_000; // 화면이 보일 때 1분마다 조회
 
@@ -232,13 +232,27 @@ $("openData").onclick = openRuns("week");
 // 예약 카드 안에서 가동 시간은 데이터, 마지막 작동은 기록을 엽니다. 예약 화면이 함께 열리지 않게 합니다.
 const inCard = (open) => (e) => { e.stopPropagation(); open(); };
 $("totals").onclick = (e) => inCard(openRuns(e.target.closest("[data-period]")?.dataset.period ?? "week"))(e);
-whenScheduleClosed(() => refresh(true));
+whenScheduleClosed(() => refresh({ keepMessage: true }));
 whenLoggedOut(openLogin);
 
 // ---------- 화면 표시 ----------
 function say(text, kind = "") {
-  $("message").textContent = text || "막대를 밀거나 − / + 로 조절";
+  $("message").textContent = text;
   $("message").className = "hint " + kind;
+  showHeat();
+}
+
+/** 온도 설정 제목 옆의 난방 상태. 안내나 오류가 있으면 그 글이 먼저이고, 없을 때만 보여 줍니다. */
+function showHeat() {
+  const badge = $("heat"), heat = getHeat(data?.state, data?.reached), message = $("message");
+  const free = !message.textContent || message.dataset.note === message.textContent;
+  badge.hidden = !heat || !free;
+  if (!free) return;
+  message.textContent = message.dataset.note = heat ? heat.note : "막대를 밀거나 − / + 로 조절";
+  if (!heat) return;
+  badge.className = "badge " + heat.kind;
+  badge.firstElementChild.textContent = icon({ heating: "fire", reached: "check", rest: "stop" }[heat.kind]);
+  badge.lastElementChild.textContent = heat.text;
 }
 
 function show() {
@@ -270,6 +284,7 @@ function show() {
     button.setAttribute("aria-pressed", on);
     button.disabled = !on && (busy || !s?.online || s.mode === OFF);
   }
+  showHeat();
   showDial();
   showWeather(data?.weather);
   showSchedule();

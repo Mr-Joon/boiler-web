@@ -346,3 +346,22 @@ export function dateOf(now, days = 0) {
   return { text: `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 (${DAY_NAMES[weekday(t)]})`, value: d.toISOString().slice(0, 10) };
 }
 export const shortTime = (t) => { const d = new Date(t); return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${clock(t)}`; };
+
+/**
+ * 난방 상태. 귀뚜라미가 불꽃 신호를 주지 않아 온도로 판단합니다. 알 수 없으면 null입니다.
+ * 온돌은 설정보다 3℃ 낮은 온도부터 도달로 보고, 보일러가 그 뒤로 켜짐과 쉼을 반복하므로 그 난방이 끝날 때까지 도달로 둡니다.
+ * reached: 서버 기록에서 찾은 도달 시각과 그때의 설정 { at, set }
+ */
+export function getHeat(s, reached) {
+  if (!s?.online) return null;
+  if (s.mode === ONDOL && s.ondol != null) {
+    const at = reached?.set === s.ondol ? `${clock(toKorea(reached.at))} 도달` : "";
+    if (at || s.heatingNow >= s.ondol - 3) return { kind: "reached", text: "설정 온도 도달", note: at };
+    return { kind: "heating", text: "데우는 중", note: s.heatingNow == null ? "" : `설정까지 ${s.ondol - s.heatingNow}℃` };
+  }
+  if (s.mode === ROOM && s.room != null && s.roomNow != null) {
+    if (s.roomNow >= s.room) return { kind: "rest", text: "난방 쉼", note: `${s.room}℃보다 낮아지면 난방` };
+    return { kind: "heating", text: "데우는 중", note: `설정까지 ${s.room - s.roomNow}℃` };
+  }
+  return null;
+}
