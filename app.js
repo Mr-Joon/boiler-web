@@ -1,11 +1,11 @@
 // 로그인과 첫 화면
-import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.9.0";
-import { AWAY, OFF, ONDOL, ROOM, clock, getAlert, getCard, getHeat, getLastRun, getOperation, getRemaining, getTotals, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.9.0";
-import { logRow, openData, openLog } from "./records.js?v=1.9.0";
-import { hasChart, showTemps } from "./temps.js?v=1.9.0";
-import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.9.0";
-import { ITEMS, openSettings, setLimits, whenSettingsClosed } from "./settings.js?v=1.9.0";
-import { checkUpdate } from "./update.js?v=1.9.0";
+import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.9.1";
+import { AWAY, OFF, ONDOL, ROOM, clock, getAlert, getCard, getHeat, getLastRun, getNows, getOperation, getRemaining, getTotals, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.9.1";
+import { logRow, openData, openLog } from "./records.js?v=1.9.1";
+import { hasChart, showTemps } from "./temps.js?v=1.9.1";
+import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.9.1";
+import { ITEMS, openSettings, setLimits, whenSettingsClosed } from "./settings.js?v=1.9.1";
+import { checkUpdate } from "./update.js?v=1.9.1";
 
 const REFRESH = 60_000; // 화면이 보일 때 1분마다 조회
 
@@ -272,11 +272,13 @@ function show() {
     $("power").lastElementChild.textContent = off ? "켜기" : "끄기";
     $("power").classList.toggle("white", off);
     $("modeHint").textContent = off ? "보일러가 꺼져 있습니다" : isHeating() || s.mode === AWAY ? "누르면 확인 후 바뀝니다" : `현재 ${MODE_NAMES[s.mode] ?? "알 수 없음"}`;
-    $("roomNow").textContent = temp(s.roomNow);
-    // 난방수가 아주 차가우면(약 10℃ 미만) 귀뚜라미가 0을 보냅니다. 직전 온도도 낮았을 때만 차가운 것으로 보고, 아니면 잠시 잘못 읽은 것으로 봅니다.
-    const cold = s.heatingZero && data.lastWater != null && data.lastWater <= 15;
-    $("heatingNow").textContent = cold ? "10℃ 미만" : temp(s.heatingNow);
-    $("heatingNow").className = cold ? "cold" : "";
+    const nows = getNows(s, data.lastWater, data.lastWaterAt, data.readAt);
+    for (const name of ["room", "heating"]) {
+      const { label, text, kind } = nows[name];
+      $(`${name}Label`).textContent = label;
+      $(`${name}Now`).textContent = text;
+      $(`${name}Now`).className = kind;
+    }
     if (!busy && !pending && lockReason() && !$("message").classList.contains("ok") && !$("message").classList.contains("error")) say(lockReason(), "changed");
   }
   for (const button of $("modes").children) {
@@ -323,7 +325,7 @@ function showSlider() {
   range.setAttribute("aria-valuetext", temp(value));
   $("rangeMin").textContent = `${item.min}°`;
   $("rangeMax").textContent = `${item.max}°`;
-  const nowTemp = { room: s?.roomNow, ondol: s?.heatingNow, heating: s?.heatingNow }[key];
+  const nowTemp = !s?.online ? null : { room: s?.roomNow, ondol: s?.heatingNow, heating: s?.heatingNow }[key];
   $("mark").hidden = $("markText").hidden = nowTemp == null;
   if (nowTemp != null) {
     for (const id of ["mark", "markText"]) $(id).style.setProperty("--ratio", ratio(nowTemp));

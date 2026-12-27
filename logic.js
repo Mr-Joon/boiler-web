@@ -393,3 +393,19 @@ export function getHeat(s, reached) {
   }
   return null;
 }
+
+/**
+ * 첫 화면의 현재 온도. kind가 "old"이면 지금 값이 아니므로 흐리게 보여 줍니다.
+ * - 조절기 연결이 끊기면 귀뚜라미가 끊기기 전의 값을 계속 보냅니다.
+ * - 난방수가 아주 차가우면(약 10℃ 미만) 귀뚜라미가 0을 보냅니다. 직전 온도도 낮았을 때만 차가운 것으로 보고,
+ *   아니면 잠시 잘못 읽은 것이므로 30분 안에 정상으로 읽은 온도와 시각을 보여 줍니다.
+ */
+export function getNows(s, lastWater, lastAt, now) {
+  const old = s.online ? "" : "old", name = "현재 난방수";
+  const room = { label: s.online ? "현재 실내" : "실내 (끊김)", text: `${s.roomNow}℃`, kind: old };
+  const heating = s.heatingZero && lastWater != null && lastWater <= 15 ? { label: name, text: "10℃ 미만", kind: "cold" }
+    : s.heatingNow != null ? { label: s.online ? name : "난방수 (끊김)", text: `${s.heatingNow}℃`, kind: old }
+    : lastWater != null && lastAt && now - Date.parse(lastAt) <= 30 * 60_000 ? { label: `난방수 (${clock(toKorea(lastAt))})`, text: `${lastWater}℃`, kind: "old" }
+    : { label: name, text: "--", kind: "" };
+  return { room, heating };
+}

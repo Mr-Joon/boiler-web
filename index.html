@@ -15,8 +15,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=1.9.0">
-<script type="module" src="app.js?v=1.9.0"></script>
+<link rel="stylesheet" href="style.css?v=1.9.1">
+<script type="module" src="app.js?v=1.9.1"></script>
 </head>
 <body>
 <noscript>자바스크립트를 켜 주세요.</noscript>
@@ -90,8 +90,8 @@
       <!-- 설정 온도(손잡이)와 현재 온도(초록 선)를 한 줄에서 비교합니다. -->
       <div class="slider"><small id="rangeMin"></small><div><span id="mark" hidden></span><small id="markText" hidden></small><input id="range" class="range" type="range" step="1" aria-label="설정 온도"></div><small id="rangeMax"></small></div>
       <div class="now">
-        <div><small>현재 실내</small><i data-icon="home" class="green"></i><b id="roomNow">--</b></div>
-        <div><small>현재 난방수</small><i data-icon="water" class="orange"></i><b id="heatingNow">--</b></div>
+        <div><small id="roomLabel">현재 실내</small><i data-icon="home" class="green"></i><b id="roomNow">--</b></div>
+        <div><small id="heatingLabel">현재 난방수</small><i data-icon="water" class="orange"></i><b id="heatingNow">--</b></div>
       </div>
     </div>
     <!-- 가로 화면(아이패드, PC)에서만 보입니다. -->
