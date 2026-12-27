@@ -445,7 +445,8 @@ export function getStages(s, now) {
   if (at < 0) return { before: null, now: null, next: list.find((x) => x.start > now) ?? null, after: null };
   return { before: list[at - 1] ?? null, now: list[at], next: list[at + 1] ?? null, after: list.slice(at + 2).find((x) => x.run) ?? null };
 }
-export const stageName = (x) => x.run ? shortText(x.step) : "멈춤";
+export const stepMode = (b) => b.mode === "ondol" ? "온돌" : "난방";
+export const stageName = (x) => x.run ? `${stepMode(x.step)} ${x.step.temp}℃` : "멈춤";
 
 /** 그 시간 동안 난방수가 몇 도에서 몇 도로 바뀌었는지. points는 [시각, 실내, 난방수] */
 export function waterChange(points, from, to) {

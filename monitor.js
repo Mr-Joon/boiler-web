@@ -1,10 +1,10 @@
 // 모니터 화면: 패드나 PC를 가로로 켜 두고 보기만 합니다. 보일러에 명령을 보내지 않습니다.
-import { $, choose, close, current, el, icon, iconEl, open, send, temp } from "./core.js?v=1.12.2";
+import { $, choose, close, current, el, icon, iconEl, open, send, temp } from "./core.js?v=1.13.0";
 import {
   AWAY, DAY_NAMES, MIN, OFF, ONDOL, ROOM, clock, feelsLike, getAlert, getCard, getFails, getLines, getNows, getOperation, getRemaining, getRuns, getStages, getToday, getTotals, getTrack, getTrend,
-  lengthText, stageName, startOfDay, toKorea, waterChange, weatherLook, windName,
-} from "./logic.js?v=1.12.2";
-import { awakeText, canAwake, isAwake } from "./awake.js?v=1.12.2";
+  lengthText, stageName, startOfDay, stepMode, toKorea, waterChange, weatherLook, windName,
+} from "./logic.js?v=1.13.0";
+import { awakeText, canAwake, isAwake } from "./awake.js?v=1.13.0";
 
 const DAY = 1440 * MIN, HOUR = 60 * MIN;
 const MODES = { [OFF]: "꺼짐", [ROOM]: "실내난방", [ONDOL]: "온돌", [AWAY]: "외출", "0105": "목욕", "0107": "24시간 예약", "0108": "반복 예약", "0114": "온수전용" };
@@ -68,11 +68,11 @@ const MODE_ICONS = { [OFF]: "power", [ROOM]: "room", [ONDOL]: "ondol", [AWAY]: "
 const badge = (kind, iconName, text) => el("span", { className: `badge ${kind}` }, iconEl(iconName), text);
 
 /** 단계의 설정: 가동은 모드와 온도, 멈춤은 멈춤용 실내 온도 */
-const settingOf = (x) => x.run ? stageName(x) : `멈춤 (실내 ${x.step.stopTemp ?? 15}℃)`;
+const settingOf = (x) => x.run ? stageName(x) + (x.step.heatingTemp != null ? ` · 난방수 ${x.step.heatingTemp}℃` : "") : `멈춤 (실내 ${x.step.stopTemp ?? 15}℃)`;
 
 function drawStages(now) {
   const s = data.state, schedule = data.schedule;
-  const modeText = `${MODES[s.mode] ?? `알 수 없음(${s.mode})`}${s.mode === ONDOL ? ` ${temp(s.ondol)}` : s.mode === ROOM ? ` ${temp(s.room)}` : ""}`, mode = badge("mode", MODE_ICONS[s.mode] ?? "alert", modeText);
+  const modeText = `${MODES[s.mode] ?? `알 수 없음(${s.mode})`}${s.mode === ONDOL ? ` ${temp(s.ondol)}` : s.mode === ROOM ? ` ${temp(s.room)}` : ""}`, mode = badge("mode", MODE_ICONS[s.mode] ?? "alert", `설정 ${modeText}`);
   // 색칸: 위에는 지금(상태, 남은 시간, 설정), 아래에는 다음(시각, 설정, 길이)
   const panel = (kind, iconName, title, left, note, coming) => el("section", { className: `nowbox ${kind}` },
     el("div", { className: "what" }, iconEl(iconName), el("b", { textContent: title }), left ? el("b", { className: "left", textContent: left }) : null), note ? el("small", { textContent: note }) : null,
@@ -103,6 +103,7 @@ function drawStages(now) {
 /** 가동과 멈춤을 시간 비율대로 놓고 지금 위치를 표시합니다. 좁아서 온도가 들어가지 않는 칸은 시각 옆에 적습니다. */
 function drawStrip(strip, track, now, pinText) {
   if (!track) return strip.append(el("p", { textContent: "앞으로 예정된 가동이 없습니다" }));
+  const lines = (className, ...texts) => el("span", { className }, ...texts.filter(Boolean).map((text) => el("em", { textContent: text })));
   const { from, to, items } = track, W = strip.clientWidth, font = parseFloat(getComputedStyle(strip).fontSize), x = (t) => (Math.min(to, Math.max(from, t)) - from) / (to - from) * W;
   const bar = el("div", { className: "bar" }), put = (node, left, width) => { node.style.left = `${left}px`; if (width != null) node.style.width = `${width}px`; return node; };
   const marks = [], here = x(now);
@@ -110,15 +111,15 @@ function drawStrip(strip, track, now, pinText) {
   // "지금" 선이 글자를 가리지 않게, 선이 지나는 칸은 더 넓은 쪽에 글자를 놓습니다.
   const free = (a, w) => here <= a || here >= a + w ? [a, w] : here - a > a + w - here ? [a, here - a - font * .3] : [here + font * .3, a + w - here - font * .3];
   items.forEach((r, i) => {
-    const a = x(r.start), w = Math.max(3, x(r.end) - a - 1), text = `${r.step.temp}℃`, wide = w > font * 2.6, before = items[i - 1]?.end ?? from;
-    bar.append(put(el("b", { className: r.end <= now ? "past" : r.start <= now ? "on" : "", }), a, w));
+    const a = x(r.start), w = Math.max(3, x(r.end) - a - 1), text = `${r.step.temp}℃`, wide = w > font * 2.6, last = items[i - 1], before = last?.end ?? from, kind = r.step.mode;
+    bar.append(put(el("b", { className: `${kind} ${r.end <= now ? "past" : r.start <= now ? "on" : ""}` }), a, w));
     let [ta, tw] = free(a, w);
     if (wide && tw <= font * 2.6) [ta, tw, short] = [a, w, true];
-    if (wide) bar.append(put(el("span", { className: r.end <= now ? "past" : "dark", textContent: text }), ta, tw));
-    if (r.start > from) marks.push([0, a, wide ? clock(r.start) : `${clock(r.start)} ${text}`]);
+    if (wide) bar.append(put(lines(`${kind} ${r.end <= now ? "past" : "dark"}`, stepMode(r.step), text), ta, tw));
+    if (r.start > from) marks.push([0, a, wide ? clock(r.start) : `${clock(r.start)} ${stageName(r)}`]);
     if (r.end < to || i === items.length - 1) marks.push([1, x(r.end), clock(r.end)]);
     const [ga, gw] = free(x(before), a - x(before));
-    if (r.start > before && gw > font * 6.5) bar.append(put(el("span", { textContent: before > from || i ? `멈춤 ${lengthText(Math.round((r.start - before) / MIN))}` : "멈춤" }), ga, gw));
+    if (r.start > before && gw > font * 6.5) bar.append(put(lines("", before > from || i ? `멈춤 ${lengthText(Math.round((r.start - before) / MIN))}` : "멈춤", last && `실내 ${last.step.stopTemp ?? 15}℃`), ga, gw));
   });
   const times = el("div", { className: "times" }), used = [];
   for (const [, at, text] of marks.sort((a, b) => a[0] - b[0])) { // 시작 시각을 먼저 놓고, 자리가 남으면 끝 시각도 적습니다.
