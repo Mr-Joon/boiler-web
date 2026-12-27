@@ -154,6 +154,34 @@ export function getOperation(s, now, state, readAt) {
   return { kind: "manual", note: at === null ? "" : `${dayText(at, now)} ${clock(at)}까지 유지 후 ${q ? "즉시 시작" : "예약"}대로` };
 }
 
+// ---------- 연속 전송 실패 ----------
+const FAILS = 3; // 이만큼 이어서 실패하면 알립니다. 정각의 짧은 오류는 알리지 않습니다.
+const isFail = (log) => log.message.startsWith("전송 실패");
+
+/**
+ * 예약 명령이 이어서 실패하는 중이면 { failing: true, title, reason }, 그 뒤 30분 안에 성공했으면 { failing: false, text }, 아니면 null입니다.
+ * 서버는 1분마다 다시 시도하므로, 기록 사이가 3분 넘게 비면 이어진 실패로 보지 않습니다.
+ */
+export function getAlert(s, now, online) {
+  const logs = s.logs.filter((l) => isFail(l) || /(온돌|실내난방) \d+℃ 시작|난방 멈춤|건너뛰었습니다/.test(l.message));
+  const done = logs.length && !isFail(logs[0]) ? logs[0] : null, end = done ? toKorea(done.at) : now;
+  let since = end, count = 0;
+  for (const log of logs.slice(done ? 1 : 0)) {
+    const at = toKorea(log.at);
+    if (!isFail(log) || since - at > 3 * MIN) break;
+    since = at;
+    count++;
+  }
+  if (count < FAILS) return null;
+  const late = Math.max(1, Math.round((end - since) / MIN));
+  if (done) {
+    if (now - end > 30 * MIN) return null;
+    return { failing: false, text: `${clock(end)} · ${lengthText(late)} 늦게 ${done.message.includes("시작") ? "시작했습니다" : done.message.includes("멈춤") ? "멈췄습니다" : "처리했습니다"}` };
+  }
+  const reason = !online ? "조절기 연결이 끊겨 있습니다" : logs[0].message.replace(/^전송 실패, 1분 뒤 다시 시도합니다\.\s*/, "").replace(/\.$/, "") || "명령이 전달되지 않았습니다";
+  return { failing: true, title: `난방 ${getCard(s, now).badge === "가동 중" ? "시작이" : "멈춤이"} ${lengthText(late)}째 안 됩니다`, reason: `${reason} · 1분마다 다시 시도 중` };
+}
+
 // ---------- 기록 ----------
 /** 마지막 작동. logs는 최근 것부터입니다. */
 export function getLastRun(logs, now) {

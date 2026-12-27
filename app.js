@@ -1,10 +1,10 @@
 // 로그인과 첫 화면
-import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.7.0";
-import { AWAY, OFF, ONDOL, ROOM, clock, getCard, getHeat, getLastRun, getOperation, getRemaining, getTotals, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.7.0";
-import { logRow, openData, openLog } from "./records.js?v=1.7.0";
-import { hasChart, showTemps } from "./temps.js?v=1.7.0";
-import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.7.0";
-import { checkUpdate } from "./update.js?v=1.7.0";
+import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.8.0";
+import { AWAY, OFF, ONDOL, ROOM, clock, getAlert, getCard, getHeat, getLastRun, getOperation, getRemaining, getTotals, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.8.0";
+import { logRow, openData, openLog } from "./records.js?v=1.8.0";
+import { hasChart, showTemps } from "./temps.js?v=1.8.0";
+import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.8.0";
+import { checkUpdate } from "./update.js?v=1.8.0";
 
 const REFRESH = 60_000; // 화면이 보일 때 1분마다 조회
 
@@ -365,7 +365,7 @@ function showSchedule() {
   $("recentList").replaceChildren(...(data?.logs ?? []).slice(0, 20).map((l) => logRow({ ...l, message: l.message.replace(/^전송 실패, 1분 뒤 다시 시도합니다\..*$/s, "전송 실패 · 1분 뒤 재시도") }, shortTime(toKorea(l.at)))));
   if (!s) {
     if (data) $("scheduleTitle").textContent = "예약 서버 확인 불가";
-    $("scheduleBadge").hidden = $("progress").hidden = $("note").hidden = true;
+    $("scheduleBadge").hidden = $("progress").hidden = $("note").hidden = $("alert").hidden = true;
     $("scheduleIcon").className = "";
     return;
   }
@@ -378,32 +378,36 @@ function showSchedule() {
   $("operation").lastElementChild.textContent = OPERATIONS[kind][1];
   $("scheduleIcon").className = on ? "on" : "";
   $("scheduleTitle").textContent = card.title;
-  $("scheduleBadge").hidden = !on;
-  $("scheduleBadge").textContent = !out ? card.badge : kind === "manual" ? "직접 조작" : "쉬는 중";
-  $("scheduleBadge").className = "badge" + (running && !out ? " running" : "");
-  $("note").hidden = !out || !note;
+  const alert = getAlert(s, now, data.state.online), failing = !!alert?.failing;
+  $("alert").hidden = !failing;
+  if (failing) [$("alertTitle").textContent, $("alertReason").textContent] = [alert.title, alert.reason];
+  $("scheduleBadge").hidden = !on && !failing;
+  $("scheduleBadge").textContent = failing ? "연속 전송 실패" : !out ? card.badge : kind === "manual" ? "직접 조작" : "쉬는 중";
+  $("scheduleBadge").className = "badge" + (failing ? " failing" : running && !out ? " running" : "");
+  $("note").hidden = !out || !note || failing;
   $("note").textContent = note;
   $("note").className = `note ${kind}`;
 
   const bar = $("progress").children;
-  $("progress").hidden = !on || out || card.from === null || card.to === null;
+  $("progress").hidden = failing || !on || out || card.from === null || card.to === null;
   if (!$("progress").hidden) {
     bar[0].textContent = clock(card.from);
     bar[1].value = Math.min(1, Math.max(0, (now - card.from) / (card.to - card.from)));
     bar[2].textContent = clock(card.to);
     bar[3].textContent = leftText(card, now);
   }
-  for (const line of card.steps) {
+  for (const line of failing ? [] : card.steps) {
     const row = document.createElement("div"), mark = document.createElement("i");
     row.className = line.state === 0 ? "step now" : "step";
     mark.textContent = line.state === 0 ? icon("next") : line.state < 0 ? icon("check") : "";
     row.append(mark, ...[line.time, line.mode, line.repeat].map((text) => Object.assign(document.createElement("span"), { textContent: text })));
     $("steps").append(row);
   }
-  const rows = [["다음 작동", card.next, "next"], ["마지막", getLastRun(s.logs, now)], ["다음 예약", card.other]];
+  // 늦게라도 성공했으면 30분 동안 마지막 작동 대신 보여 줍니다.
+  const rows = [["다음 작동", card.next, "next"], alert && !failing ? ["복구됨", alert.text, "late"] : ["마지막", getLastRun(s.logs, now)], ["다음 예약", card.other]];
   for (const [name, text, style = ""] of rows) if (text) {
     const cells = [Object.assign(document.createElement("dt"), { textContent: name }), Object.assign(document.createElement("dd"), { textContent: text, className: style })];
-    if (name === "마지막") for (const cell of cells) cell.onclick = inCard(go(openLog));
+    if (name === "마지막" || name === "복구됨") for (const cell of cells) cell.onclick = inCard(go(openLog));
     $("rows").append(...cells);
   }
 }

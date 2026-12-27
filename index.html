@@ -15,8 +15,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=1.7.0">
-<script type="module" src="app.js?v=1.7.0"></script>
+<link rel="stylesheet" href="style.css?v=1.8.0">
+<script type="module" src="app.js?v=1.8.0"></script>
 </head>
 <body>
 <noscript>자바스크립트를 켜 주세요.</noscript>
@@ -54,7 +54,7 @@
 
   <!-- 새 버전이 있으면 고를 때까지 날씨 자리에 보입니다. -->
   <section id="update" class="card update" hidden>
-    <i data-icon="download"></i><div class="grow"><b>신규 업데이트<span class="wide">가 있습니다</span></b><small><span id="updateText"></span><span class="wide"> · 로그인은 유지됩니다</span></small></div>
+    <i data-icon="download"></i><div class="grow"><b>신규 업데이트<span class="long">가 있습니다</span></b><small><span id="updateText"></span><span class="long"> · 로그인은 유지됩니다</span></small></div>
     <button id="updateLater" class="button small">나중에</button><button id="updateNow" class="button small main">업데이트</button>
   </section>
   <section id="weather" class="card weather">
@@ -101,6 +101,8 @@
     <div class="title"><i id="scheduleIcon" data-icon="schedule"></i><b id="scheduleTitle" class="grow">예약 확인 중</b><span id="scheduleBadge" class="badge" hidden></span></div>
     <div id="progress" class="progress" hidden><span></span><progress max="1" value="0"></progress><span></span><b class="orange"></b></div>
     <b id="note" class="note" hidden></b>
+    <!-- 예약 명령이 이어서 실패하면 진행과 단계 대신 보입니다. -->
+    <div id="alert" class="alert" role="alert" hidden><b><i data-icon="alert"></i><span id="alertTitle"></span></b><span id="alertReason"></span><span>급하면 조절기에서 직접 바꿔 주세요</span></div>
     <div id="steps"></div>
     <dl id="rows"></dl>
     <button id="totals" class="totals" aria-label="가동 시간 자세히 보기" hidden>
