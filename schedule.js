@@ -1,10 +1,10 @@
 // 예약 화면: 즐겨찾기 목록 → 즐겨찾기 편집 → 단계 편집. 저장을 눌러야 서버에 적용됩니다.
-import { $, ask, button, choose, close, el, icon, open, send, stepRow, temp, toggle } from "./core.js?v=1.14.0";
-import { ITEMS, maxStop, setLimits } from "./settings.js?v=1.14.0";
+import { $, ask, button, choose, close, el, icon, open, send, stepRow, temp, toggle } from "./core.js?v=1.14.1";
+import { ITEMS, maxStop, setLimits } from "./settings.js?v=1.14.1";
 import {
   DAY_NAMES, MAX_NAME, MAX_STEPS, afterText, checkFavorite, checkSchedule, conflictsOf, dayExpect, daysText, describe, favoriteDays, fillName, fullRepeatText, getHandovers, isRepeat,
   lengthText, minuteText, setEnd, shortTime, stepMinutes, stepRuns, stepTimeText, summaryText, toKorea, weekExpect,
-} from "./logic.js?v=1.14.0";
+} from "./logic.js?v=1.14.1";
 
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 const byStart = (steps) => [...steps].sort((a, b) => a.start - b.start);
@@ -349,7 +349,7 @@ function openStep(b, isNew, others, done) {
         el("div", { className: "card" }, el("small", { textContent: "이렇게 움직입니다" }), flow,
           el("p", { className: "small", textContent: `작동 시각 ${runs.slice(0, 10).map(([s]) => minuteText(s % 1440)).join(", ")}${runs.length > 10 ? " …" : ""}` })));
     }
-    parts.push(stepRow("멈춤 때 실내난방 온도", temp(b.stopTemp ?? 15), (step) => set({ stopTemp: fitStop((b.stopTemp ?? 15) + step) })));
+    parts.push(stepRow("멈춤 때 실내난방 온도", temp(b.stopTemp ?? 10), (step) => set({ stopTemp: fitStop((b.stopTemp ?? 10) + step) })));
     $("stepBody").replaceChildren(el("div", { className: "part" }, ...when), el("div", { className: "part" }, ...parts)); // 넓은 화면에서는 두 줄
     if (repeat) showFlow(flow, b);
   };

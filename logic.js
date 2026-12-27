@@ -316,7 +316,7 @@ export function fillName(f) {
 
 /** 단계가 끝난 뒤에 일어날 일 */
 export function afterText(f, step) {
-  const stop = `멈춤 실내 ${step.stopTemp ?? 15}℃`, last = stepRuns(step).at(-1);
+  const stop = `멈춤 실내 ${step.stopTemp ?? 10}℃`, last = stepRuns(step).at(-1);
   if (!last || last[1] < step.end) return stop;
   const joined = step.days.every((d) => f.steps.some((n) => stepRuns(n)[0]?.[0] === step.end % 1440 && n.days.includes((d + Math.floor(step.end / 1440)) % 7)));
   return !joined ? stop : isRepeat(step) ? stop + " · 끝나면 다음 단계로" : "다음 단계로 바로 이어짐";

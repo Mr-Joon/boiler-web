@@ -1,14 +1,14 @@
 // 로그인과 첫 화면
-import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.14.0";
-import { AWAY, OFF, ONDOL, ROOM, clock, getAlert, getCard, getHeat, getLastRun, getNows, getOperation, getRemaining, getTotals, isReadDue, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.14.0";
-import { logRow, openData, openLog } from "./records.js?v=1.14.0";
-import { hasChart, showTemps } from "./temps.js?v=1.14.0";
-import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.14.0";
-import { ITEMS, openSettings, setLimits, whenSettingsClosed } from "./settings.js?v=1.14.0";
-import { openBills } from "./bills.js?v=1.14.0";
-import { addPoint, openMonitor, showMonitor, whenMonitorClosed } from "./monitor.js?v=1.14.0";
-import "./awake.js?v=1.14.0";
-import { checkUpdate } from "./update.js?v=1.14.0";
+import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.14.1";
+import { AWAY, OFF, ONDOL, ROOM, clock, getAlert, getCard, getHeat, getLastRun, getNows, getOperation, getRemaining, getTotals, isReadDue, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.14.1";
+import { logRow, openData, openLog } from "./records.js?v=1.14.1";
+import { hasChart, showTemps } from "./temps.js?v=1.14.1";
+import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.14.1";
+import { ITEMS, openSettings, setLimits, whenSettingsClosed } from "./settings.js?v=1.14.1";
+import { openBills } from "./bills.js?v=1.14.1";
+import { addPoint, openMonitor, showMonitor, whenMonitorClosed } from "./monitor.js?v=1.14.1";
+import "./awake.js?v=1.14.1";
+import { checkUpdate } from "./update.js?v=1.14.1";
 
 const REFRESH = 60_000; // 화면이 보일 때 1분마다 조회
 
@@ -227,12 +227,12 @@ $("power").onclick = async () => {
 
 $("start").onclick = async () => {
   if (data?.schedule && getCard(data.schedule, toKorea(Date.now())).title === "즉시 시작" && data.schedule.quick) return say("이미 즉시 시작 중입니다.");
-  if (await ask("즉시 시작할까요?", "온돌 50℃로 20분 작동, 50분 멈춤(실내 15℃)을 반복합니다.\n\n자동으로 끝나지 않습니다. 즉시 정지를 눌러야 멈추며, 그동안 켜 둔 예약은 쉽니다.", "시작"))
+  if (await ask("즉시 시작할까요?", "온돌 50℃로 20분 작동, 50분 멈춤(실내 10℃)을 반복합니다.\n\n자동으로 끝나지 않습니다. 즉시 정지를 눌러야 멈추며, 그동안 켜 둔 예약은 쉽니다.", "시작"))
     command({ action: "start" }, "시작 중... (10초쯤 걸립니다)");
 };
 
 $("stop").onclick = async () => {
-  if (await ask("모두 정지할까요?", "즉시 시작과 모든 예약을 취소하고 실내난방 15℃로 바꿉니다. 가족 모두에게 적용됩니다.\n\n즐겨찾기 내용은 지워지지 않으며, 예약 화면에서 다시 켤 수 있습니다.", "모두 정지"))
+  if (await ask("모두 정지할까요?", "즉시 시작과 모든 예약을 취소하고 실내난방 10℃로 바꿉니다. 가족 모두에게 적용됩니다.\n\n즐겨찾기 내용은 지워지지 않으며, 예약 화면에서 다시 켤 수 있습니다.", "모두 정지"))
     command({ action: "stopAll" }, "정지 중... (10초쯤 걸립니다)");
 };
 
