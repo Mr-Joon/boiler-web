@@ -1,6 +1,6 @@
 // 설정 화면: 우리 집 온도 상한. 조절기가 받는 범위 안에서 정하며, 저장하면 앱과 웹에 함께 적용됩니다.
-import { $, ask, choose, el, iconEl, open, send, temp, toggle } from "./core.js?v=1.14.1";
-import { awakeText, getAwake, getDim, setAwake, setDim } from "./awake.js?v=1.14.1";
+import { $, ask, choose, el, iconEl, open, send, temp, toggle } from "./core.js?v=1.14.2";
+import { awakeText, getAwake, getDim, lostText, setAwake, setDim } from "./awake.js?v=1.14.2";
 
 /**
  * 온도를 정할 수 있는 항목. 서버도 같은 범위로 다시 검사합니다.
@@ -42,10 +42,10 @@ export function openSettings() {
 /** 화면 안 꺼짐과 밤에 어둡게. 고르면 저장 버튼 없이 이 기기에 바로 적용됩니다. */
 function showScreen() {
   $("awakeChoice").replaceChildren(choose([["off", "끔"], ["monitor", "모니터만"], ["all", "항상"]], getAwake(), (v) => { setAwake(v); showScreen(); }));
-  $("awakeNote").textContent = awakeText();
+  $("awakeNote").textContent = [awakeText(), lostText()].filter(Boolean).join("\n");
   $("dimToggle").replaceChildren(toggle(getDim(), "모니터 밤에 어둡게", setDim));
 }
-addEventListener("awakechange", () => { $("awakeNote").textContent = awakeText(); });
+addEventListener("awakechange", () => { $("awakeNote").textContent = [awakeText(), lostText()].filter(Boolean).join("\n"); });
 let onClosed = () => {};
 export const whenSettingsClosed = (action) => { onClosed = action; };
 

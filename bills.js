@@ -1,6 +1,6 @@
 // 요금 화면과 청구서 편집 화면. 예상 요금은 서버가 계산합니다. (금액은 원, 사용량은 LPG ㎥)
-import { $, ask, close, el, open, send } from "./core.js?v=1.14.1";
-import { dateOf, lengthText, toKorea } from "./logic.js?v=1.14.1";
+import { $, ask, close, el, open, send } from "./core.js?v=1.14.2";
+import { dateOf, lengthText, toKorea } from "./logic.js?v=1.14.2";
 
 const won = (n) => `${Math.round(n).toLocaleString("ko-KR")}원`;
 /** 예상값은 100원 단위로 보여 줍니다. */
