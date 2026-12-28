@@ -1,10 +1,10 @@
 // 모니터 화면: 패드나 PC를 가로로 켜 두고 보기만 합니다. 보일러에 명령을 보내지 않습니다.
-import { $, choose, close, current, el, icon, iconEl, open, send, temp } from "./core.js?v=1.14.2";
+import { $, choose, close, current, el, icon, iconEl, open, send, temp } from "./core.js?v=1.15.0";
 import {
   AWAY, DAY_NAMES, MIN, OFF, ONDOL, ROOM, clock, feelsLike, getAlert, getCard, getFails, getLines, getNows, getOperation, getRemaining, getRuns, getStages, getToday, getTotals, getTrack, getTrend,
   lengthText, stageName, startOfDay, stepMode, toKorea, waterChange, weatherLook, windName,
-} from "./logic.js?v=1.14.2";
-import { awakeText, canAwake, isAwake } from "./awake.js?v=1.14.2";
+} from "./logic.js?v=1.15.0";
+import { awakeText, canAwake, isAwake } from "./awake.js?v=1.15.0";
 
 const DAY = 1440 * MIN, HOUR = 60 * MIN;
 const MODES = { [OFF]: "꺼짐", [ROOM]: "실내난방", [ONDOL]: "온돌", [AWAY]: "외출", "0105": "목욕", "0107": "24시간 예약", "0108": "반복 예약", "0114": "온수전용" };
@@ -49,7 +49,8 @@ function draw() {
   $("mPeriod").replaceChildren(choose(PERIODS, period, (v) => { period = v; draw(); }));
   $("mFilter").replaceChildren(choose([["all", "전체"], ["fail", "에러"], ["schedule", "예약"], ["app", "직접"]], filter, (v) => { filter = v; draw(); }));
   const s = data?.state;
-  $("mOnline").textContent = problem ? "조회 실패 · 다시 시도 중" : !s ? "확인 중" : `${s.online ? "연결됨" : "연결 끊김"} · ${clock(toKorea(data.stateAt))} 온도`;
+  $("mOnline").replaceChildren(problem ? "조회 실패 · 다시 시도 중" : !s ? "확인 중" : s.online ? "연결됨" : "연결 끊김",
+    !problem && s ? el("span", { className: "phone", textContent: ` · ${clock(toKorea(data.stateAt))} 온도` }) : ""); // 휴대폰은 온도 칸에 시각이 없습니다.
   $("mOnline").className = "online " + (!s && !problem ? "" : problem || !s.online ? "off" : "on");
   for (const id of ["mStages", "mNow", "mBottom"]) $(id).classList.toggle("wait", !s);
   if (!s) return $("mStages").replaceChildren(el("section", { className: `nowbox alone ${problem ? "bad" : "gray"}` }, el("div", { className: "what" }, el("b", { textContent: problem || "불러오는 중..." }))));
@@ -151,11 +152,11 @@ function thermo(now, { value, low, high, color, set, range, move: [kind, text], 
   const at = (node, v) => { node.style.setProperty("--at", ratio(v)); return node; };
   if (set != null) tube.append(at(el("span", { className: "set", textContent: `${set}°` }), set));
   if (range) { const band = at(el("span", { className: "band" }), range[0]); band.style.setProperty("--to", ratio(range[1])); tube.append(band); if (range[1] > range[0]) tube.append(at(el("span", { className: "end", textContent: `${range[1]}°` }), range[1])); tube.append(at(el("span", { className: "end", textContent: `${range[0]}°` }), range[0])); }
-  return el("section", { className: `card thermo ${now.kind === "old" ? "old" : ""}` }, tube, el("div", {}, el("small", { textContent: now.label }), el("b", { className: now.kind === "cold" ? "cold" : "", textContent: now.text }),
+  return el("section", { className: `card thermo ${now.kind === "old" ? "old" : ""}` }, tube, el("div", {}, el("small", { className: "nowTitle" }, el("span", { textContent: now.label }), el("time", { textContent: now.time })), el("b", { className: now.kind === "cold" ? "cold" : "", textContent: now.text }),
     el("div", { className: "line" }, now.kind === "old" || !text ? null : el("span", { className: `move ${kind}`, textContent: text }), el("small", { textContent: now.kind === "old" ? "지금 값이 아님" : drift })), el("small", { textContent: note })));
 }
 function drawNow(now) {
-  const s = data.state, nows = getNows(s, data.lastWater, data.lastWaterAt, data.readAt), all = points(), today = startOfDay(now);
+  const s = data.state, nows = getNows(s, data.lastWater, data.lastWaterAt, data.readAt, data.stateAt), all = points(), today = startOfDay(now);
   const x = data.schedule && getStages(data.schedule, now).now, running = !!x?.run && s.mode === ONDOL || s.mode === ROOM && s.room > s.roomNow;
   const range = (index) => { const list = all.filter((p) => p[index] != null && toKorea(p[0]) >= today).map((p) => p[index]); return list.length ? [Math.min(...list), Math.max(...list)] : null; };
   const rangeText = (r) => !r ? "" : `오늘 ${r[0] === r[1] ? r[0] : `${r[0]}~${r[1]}`}℃`;

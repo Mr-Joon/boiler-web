@@ -1,14 +1,14 @@
 // 로그인과 첫 화면
-import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.14.2";
-import { AWAY, OFF, ONDOL, ROOM, clock, getAlert, getCard, getHeat, getLastRun, getNows, getOperation, getRemaining, getTotals, isReadDue, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.14.2";
-import { logRow, openData, openLog } from "./records.js?v=1.14.2";
-import { hasChart, showTemps } from "./temps.js?v=1.14.2";
-import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.14.2";
-import { ITEMS, openSettings, setLimits, whenSettingsClosed } from "./settings.js?v=1.14.2";
-import { openBills } from "./bills.js?v=1.14.2";
-import { addPoint, openMonitor, showMonitor, whenMonitorClosed } from "./monitor.js?v=1.14.2";
-import "./awake.js?v=1.14.2";
-import { checkUpdate } from "./update.js?v=1.14.2";
+import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.15.0";
+import { AWAY, OFF, ONDOL, ROOM, clock, getAlert, getCard, getHeat, getLastRun, getNows, getOperation, getRemaining, getTotals, isReadDue, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.15.0";
+import { logRow, openData, openLog } from "./records.js?v=1.15.0";
+import { hasChart, showTemps } from "./temps.js?v=1.15.0";
+import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.15.0";
+import { ITEMS, openSettings, setLimits, whenSettingsClosed } from "./settings.js?v=1.15.0";
+import { openBills } from "./bills.js?v=1.15.0";
+import { addPoint, openMonitor, showMonitor, whenMonitorClosed } from "./monitor.js?v=1.15.0";
+import "./awake.js?v=1.15.0";
+import { checkUpdate } from "./update.js?v=1.15.0";
 
 const REFRESH = 60_000; // 화면이 보일 때 1분마다 조회
 
@@ -305,10 +305,11 @@ function show() {
     $("power").lastElementChild.textContent = off ? "켜기" : "끄기";
     $("power").classList.toggle("white", off);
     $("modeHint").textContent = off ? "보일러가 꺼져 있습니다" : isHeating() || s.mode === AWAY ? "누르면 확인 후 바뀝니다" : `현재 ${MODE_NAMES[s.mode] ?? "알 수 없음"}`;
-    const nows = getNows(s, data.lastWater, data.lastWaterAt, data.readAt);
+    const nows = getNows(s, data.lastWater, data.lastWaterAt, data.readAt, data.stateAt);
     for (const name of ["room", "heating"]) {
-      const { label, text, kind } = nows[name];
+      const { label, text, kind, time } = nows[name];
       $(`${name}Label`).textContent = label;
+      $(`${name}Time`).textContent = time;
       $(`${name}Now`).textContent = text;
       $(`${name}Now`).className = kind;
     }
