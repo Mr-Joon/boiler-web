@@ -1,16 +1,15 @@
 // 로그인과 첫 화면
-import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.15.0";
-import { AWAY, OFF, ONDOL, ROOM, clock, getAlert, getCard, getHeat, getLastRun, getNows, getOperation, getRemaining, getTotals, isReadDue, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.15.0";
-import { logRow, openData, openLog } from "./records.js?v=1.15.0";
-import { hasChart, showTemps } from "./temps.js?v=1.15.0";
-import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.15.0";
-import { ITEMS, openSettings, setLimits, whenSettingsClosed } from "./settings.js?v=1.15.0";
-import { openBills } from "./bills.js?v=1.15.0";
-import { addPoint, openMonitor, showMonitor, whenMonitorClosed } from "./monitor.js?v=1.15.0";
-import "./awake.js?v=1.15.0";
-import { checkUpdate } from "./update.js?v=1.15.0";
+import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.15.1";
+import { AWAY, OFF, ONDOL, ROOM, clock, getAlert, getCard, getHeat, getLastRun, getNows, getOperation, getRemaining, getTotals, isReadDue, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.15.1";
+import { logRow, openData, openLog } from "./records.js?v=1.15.1";
+import { hasChart, showTemps } from "./temps.js?v=1.15.1";
+import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.15.1";
+import { ITEMS, openSettings, setLimits, whenSettingsClosed } from "./settings.js?v=1.15.1";
+import { openBills } from "./bills.js?v=1.15.1";
+import { addPoint, openMonitor, showMonitor, whenMonitorClosed } from "./monitor.js?v=1.15.1";
+import "./awake.js?v=1.15.1";
+import { checkUpdate } from "./update.js?v=1.15.1";
 
-const REFRESH = 60_000; // 화면이 보일 때 1분마다 조회
 
 const MODE_NAMES = { [OFF]: "꺼짐", [ROOM]: "실내난방", [ONDOL]: "온돌", [AWAY]: "외출", "0105": "목욕", "0107": "24시간 예약", "0108": "반복 예약", "0114": "온수전용" };
 
@@ -52,7 +51,7 @@ async function refresh({ byUser = false, keepMessage = false, light = null } = {
   if (busy) return;
   const before = sent, mine = ++reads, isOld = () => before !== sent || mine !== reads || pending || isAsking();
   const monitor = current() === "monitor", again = light !== null; // 이어서 한 번 더 읽는 중이면 또 이어 가지 않습니다.
-  light = monitor && !byUser && (light ?? (!problem && !isReadDue(data, Date.now())));
+  light = monitor && !byUser && (light ?? (!problem && !!data?.state && (data.schedule?.reportPhase != null || !isReadDue(data, Date.now())))); // 예약 서버가 이미 읽었을 수 있으면 그것부터 봅니다.
   if (byUser || !data) {
     reading = true;
     if (!keepMessage) say("조회 중...");
@@ -455,7 +454,9 @@ const autoRefresh = () => {
   checkUpdate();
   if (["home", "monitor"].includes(current()) && !pending && !isAsking()) refresh();
 };
-setInterval(autoRefresh, REFRESH);
+/** 화면이 보일 때 1분마다 조회합니다. 예약 서버가 매분 0초에 읽은 값을 바로 받도록 20초에 맞춥니다. */
+const nextRefresh = () => setTimeout(() => { nextRefresh(); autoRefresh(); }, 60_000 - (Date.now() + 40_000) % 60_000);
+nextRefresh();
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { if (!busy) cancel(); } // 확인하지 않고 벗어나면 변경을 취소합니다.
   else if (data && Date.now() - data.readAt > 20_000) autoRefresh();

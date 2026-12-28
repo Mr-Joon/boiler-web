@@ -1,4 +1,4 @@
-@font-face { font-family: Icons; src: url(icons.woff2?v=1.15.0) format("woff2"); font-display: block; }
+@font-face { font-family: Icons; src: url(icons.woff2?v=1.15.1) format("woff2"); font-display: block; }
 /* 모서리: --r1 바깥 카드와 큰 버튼, --r2 안쪽 칸과 작은 버튼, --r3 칸 안에서 고른 조각 */
 :root { --r1: .875rem; --r2: .625rem; --r3: .5rem; color-scheme: dark; --text: #F2F5F8; --sub: #CBC1D6; --accent: #FFB27A; --ok: #7BE0B8; --error: #FF9A8C; --manual: #A9CBFF; --dark: #2E1639; }
 * { box-sizing: border-box; margin: 0; }

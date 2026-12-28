@@ -500,14 +500,18 @@ export function getFails(logs, now) {
 export const startOfDay = dayOf;
 
 /**
- * 모니터가 귀뚜라미에 새로 물어볼 때인지. 가동 중에는 2분, 그 외에는 5분이 지나야 묻습니다.
+ * 모니터가 귀뚜라미에 새로 물어볼 때인지. 조절기는 5분마다 값을 보내므로, 그때(reportPhase)가 지난 뒤의 상태를 아직 모를 때만 묻습니다.
+ * 보내는 때를 모르면 가동 중에는 2분, 그 외에는 5분이 지나야 묻습니다.
  * 예약 서버가 저장한 상태도 stateAt에 반영되므로, 그것으로 충분하면 따로 묻지 않습니다. 단계가 바뀐 뒤의 상태를 아직 모르면 바로 묻습니다.
  */
 export function isReadDue(data, now) {
   if (!data?.state) return true;
   const log = (data.logs ?? []).find((l) => l.source !== "app" && l.ok && /℃ 시작|난방 멈춤/.test(l.message)), changed = log && Date.parse(log.at) > data.stateAt;
+  if (changed) return true;
+  const phase = data.schedule?.reportPhase;
+  if (phase != null) return data.stateAt < now - (now - phase * MIN) % (5 * MIN) - 5000; // 서버는 몇 초 이르게 읽기도 합니다.
   const running = !!data.schedule && !!getStages(data.schedule, toKorea(now)).now?.run;
-  return changed || now - data.stateAt >= (running ? 2 : 5) * MIN - 5000;
+  return now - data.stateAt >= (running ? 2 : 5) * MIN - 5000;
 }
 
 /** 시간 띠에 그릴 범위와 가동 시간들: 바로 앞의 가동부터 앞으로 두 번째 가동까지 (지난 3시간 ~ 앞으로 7시간 안에서). 없으면 null */
