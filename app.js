@@ -1,14 +1,14 @@
 // 로그인과 첫 화면
-import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.15.1";
-import { AWAY, OFF, ONDOL, ROOM, clock, getAlert, getCard, getHeat, getLastRun, getNows, getOperation, getRemaining, getTotals, isReadDue, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.15.1";
-import { logRow, openData, openLog } from "./records.js?v=1.15.1";
-import { hasChart, showTemps } from "./temps.js?v=1.15.1";
-import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.15.1";
-import { ITEMS, openSettings, setLimits, whenSettingsClosed } from "./settings.js?v=1.15.1";
-import { openBills } from "./bills.js?v=1.15.1";
-import { addPoint, openMonitor, showMonitor, whenMonitorClosed } from "./monitor.js?v=1.15.1";
-import "./awake.js?v=1.15.1";
-import { checkUpdate } from "./update.js?v=1.15.1";
+import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.15.2";
+import { AWAY, OFF, ONDOL, ROOM, clock, getAlert, getCard, getHeat, getLastRun, getNows, getOperation, getRemaining, getTotals, isReadDue, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.15.2";
+import { logRow, openData, openLog } from "./records.js?v=1.15.2";
+import { hasChart, showTemps } from "./temps.js?v=1.15.2";
+import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.15.2";
+import { ITEMS, openSettings, setLimits, whenSettingsClosed } from "./settings.js?v=1.15.2";
+import { openBills } from "./bills.js?v=1.15.2";
+import { addPoint, openMonitor, showMonitor, whenMonitorClosed } from "./monitor.js?v=1.15.2";
+import "./awake.js?v=1.15.2";
+import { checkUpdate } from "./update.js?v=1.15.2";
 
 
 const MODE_NAMES = { [OFF]: "꺼짐", [ROOM]: "실내난방", [ONDOL]: "온돌", [AWAY]: "외출", "0105": "목욕", "0107": "24시간 예약", "0108": "반복 예약", "0114": "온수전용" };

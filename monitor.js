@@ -1,10 +1,10 @@
 // 모니터 화면: 패드나 PC를 가로로 켜 두고 보기만 합니다. 보일러에 명령을 보내지 않습니다.
-import { $, choose, close, current, el, icon, iconEl, open, send, temp } from "./core.js?v=1.15.1";
+import { $, choose, close, current, el, icon, iconEl, open, send, temp } from "./core.js?v=1.15.2";
 import {
   AWAY, DAY_NAMES, MIN, OFF, ONDOL, ROOM, clock, feelsLike, getAlert, getCard, getFails, getLines, getNows, getOperation, getRemaining, getRuns, getStages, getToday, getTotals, getTrack, getTrend,
   lengthText, stageName, startOfDay, stepMode, toKorea, waterChange, weatherLook, windName,
-} from "./logic.js?v=1.15.1";
-import { awakeText, canAwake, isAwake } from "./awake.js?v=1.15.1";
+} from "./logic.js?v=1.15.2";
+import { awakeText, canAwake, isAwake } from "./awake.js?v=1.15.2";
 
 const DAY = 1440 * MIN, HOUR = 60 * MIN;
 const MODES = { [OFF]: "꺼짐", [ROOM]: "실내난방", [ONDOL]: "온돌", [AWAY]: "외출", "0105": "목욕", "0107": "24시간 예약", "0108": "반복 예약", "0114": "온수전용" };
@@ -71,12 +71,19 @@ const badge = (kind, iconName, text) => el("span", { className: `badge ${kind}` 
 /** 단계의 설정: 가동은 모드와 온도, 멈춤은 멈춤용 실내 온도 */
 const settingOf = (x) => x.run ? stageName(x) + (x.step.heatingTemp != null ? ` · 난방수 ${x.step.heatingTemp}℃` : "") : `멈춤 (실내 ${x.step.stopTemp ?? 10}℃)`;
 
+/** 가동 중을 나타내는 움직이는 불꽃. 화면을 새로 그려도 움직임이 처음으로 돌아가지 않게 시각에 맞춰 시작합니다. */
+function flame() {
+  const node = $("flame").content.firstElementChild.cloneNode(true);
+  for (const [name, length] of [["outer", 1100], ["inner", 700]]) node.querySelector(`.${name}`).style.animationDelay = `-${Date.now() % length}ms`;
+  return node;
+}
+
 function drawStages(now) {
   const s = data.state, schedule = data.schedule;
   const modeText = `${MODES[s.mode] ?? `알 수 없음(${s.mode})`}${s.mode === ONDOL ? ` ${temp(s.ondol)}` : s.mode === ROOM ? ` ${temp(s.room)}` : ""}`, mode = badge("mode", MODE_ICONS[s.mode] ?? "alert", `설정 ${modeText}`);
   // 색칸: 위에는 지금(상태, 남은 시간, 설정), 아래에는 다음(시각, 설정, 길이)
-  const panel = (kind, iconName, title, left, note, coming) => el("section", { className: `nowbox ${kind}` },
-    el("div", { className: "what" }, iconEl(iconName), el("b", { textContent: title }), left ? el("b", { className: "left", textContent: left }) : null), note ? el("small", { textContent: note }) : null,
+  const panel = (kind, iconName, title, left, note, coming) => el("section", { className: `nowbox ${kind}` }, kind === "run" ? flame() : null,
+    el("div", { className: "what" }, kind === "run" ? null : iconEl(iconName), el("b", { textContent: title }), left ? el("b", { className: "left", textContent: left }) : null), note ? el("small", { textContent: note }) : null,
     coming ? el("div", { className: "next" }, el("span", { textContent: `다음 ${clock(coming.start)}` }), el("b", { textContent: settingOf(coming) }), el("span", { textContent: coming.end === null ? "계속" : lengthText(Math.round((coming.end - coming.start) / MIN)) })) : null);
   if (!schedule) return $("mStages").replaceChildren(panel("bad", "alert", "예약 확인 불가", "", "예약 서버에 다시 연결하는 중"), el("section", { className: "card track" }, el("div", { className: "line" }, mode)));
 
