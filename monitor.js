@@ -1,10 +1,11 @@
-// 모니터 화면: 패드나 PC를 가로로 켜 두고 보기만 합니다. 보일러에 명령을 보내지 않습니다.
-import { $, choose, close, current, el, icon, iconEl, open, send, temp } from "./core.js?v=1.15.2";
+// 모니터 화면: 패드나 PC를 가로로 켜 두고 봅니다. AI 추천을 적용하는 것 말고는 명령을 보내지 않습니다.
+import { $, choose, close, current, el, icon, iconEl, open, send, temp } from "./core.js?v=1.16.0";
 import {
   AWAY, DAY_NAMES, MIN, OFF, ONDOL, ROOM, clock, feelsLike, getAlert, getCard, getFails, getLines, getNows, getOperation, getRemaining, getRuns, getStages, getToday, getTotals, getTrack, getTrend,
   lengthText, stageName, startOfDay, stepMode, toKorea, waterChange, weatherLook, windName,
-} from "./logic.js?v=1.15.2";
-import { awakeText, canAwake, isAwake } from "./awake.js?v=1.15.2";
+} from "./logic.js?v=1.16.0";
+import { AI_NAME, confirmPlan, face, faceOf, plansOf } from "./ai.js?v=1.16.0";
+import { awakeText, canAwake, isAwake } from "./awake.js?v=1.16.0";
 
 const DAY = 1440 * MIN, HOUR = 60 * MIN;
 const MODES = { [OFF]: "꺼짐", [ROOM]: "실내난방", [ONDOL]: "온돌", [AWAY]: "외출", "0105": "목욕", "0107": "24시간 예약", "0108": "반복 예약", "0114": "온수전용" };
@@ -23,6 +24,8 @@ export function openMonitor() {
 }
 let onClosed = () => {};
 export const whenMonitorClosed = (action) => { onClosed = action; };
+let onPlan = () => {};
+export const whenPlanActs = (action) => { onPlan = action; };
 $("mHome").onclick = () => close();
 
 /** 귀뚜라미에서 직접 읽은 값을 그래프에 바로 더합니다. */
@@ -99,7 +102,11 @@ function drawStages(now) {
     : panel("stop", "stop", "멈춤", until, `설정 ${modeText} · ${clock(x.start)}~${clock(x.end)}`, next);
 
   const name = x?.name ?? next?.name, coming = after; // 바로 다음은 색칸에 있으므로 그 뒤의 가동을 적습니다.
-  const head = el("div", { className: "line" }, badge(kind, ...KINDS_OF[kind]), name && kind !== "off" ? el("b", { className: "name", textContent: name }) : null, mode,
+  // 추천으로 움직이는 중이면 "예약 운전" 대신 표정과 이유를, 새 추천이 있으면 누를 수 있는 단추를 보여 줍니다.
+  const plans = plansOf(schedule, now), fresh = plans.find((p) => p.status === "new"), plan = plans.find((p) => p.status === "on"), isAi = kind === "schedule" && name === AI_NAME;
+  const offer = fresh && el("button", { type: "button", className: "badge offer", onclick: async () => { if (await confirmPlan(fresh, "aiApply")) onPlan(fresh, "aiApply"); } }, face(faceOf(fresh), true), `${fresh.lines[0].name} ${fresh.lines[0].to} 추천`);
+  const head = el("div", { className: "line" }, isAi ? el("span", { className: "badge aion" }, face("on", true), "AI 추천 운전") : badge(kind, ...KINDS_OF[kind]),
+    name && kind !== "off" ? el("b", { className: "name", textContent: isAi ? plan?.title ?? name : name }) : null, mode, offer ?? null,
     x && !x.run && auto && s.mode === ROOM ? el("small", { textContent: "멈춤용 설정" }) : null,
     el("small", { className: "grow right", textContent: coming ? `이후 ${clock(coming.start)} ${stageName(coming)} · ${coming.end === null ? "계속" : lengthText(Math.round((coming.end - coming.start) / MIN))}` : "" }));
   const strip = el("div", { className: "strip" }), section = el("section", { className: `card track${auto ? "" : " idle"}` }, head, strip);
@@ -114,13 +121,15 @@ function drawStrip(strip, track, now, pinText) {
   const lines = (className, ...texts) => el("span", { className }, ...texts.filter(Boolean).map((text) => el("em", { textContent: text })));
   const { from, to, items } = track, W = strip.clientWidth, font = parseFloat(getComputedStyle(strip).fontSize), x = (t) => (Math.min(to, Math.max(from, t)) - from) / (to - from) * W;
   const bar = el("div", { className: "bar" }), put = (node, left, width) => { node.style.left = `${left}px`; if (width != null) node.style.width = `${width}px`; return node; };
-  const marks = [], here = x(now);
+  const marks = [], here = x(now), pinHalf = pinText.length * font * .3;
   let short = false; // 지금 칸이 좁으면 선을 짧게 그려 글자를 가리지 않게 합니다.
   // "지금" 선이 글자를 가리지 않게, 선이 지나는 칸은 더 넓은 쪽에 글자를 놓습니다.
   const free = (a, w) => here <= a || here >= a + w ? [a, w] : here - a > a + w - here ? [a, here - a - font * .3] : [here + font * .3, a + w - here - font * .3];
   items.forEach((r, i) => {
     const a = x(r.start), w = Math.max(3, x(r.end) - a - 1), text = `${r.step.temp}℃`, wide = w > font * 2.6, last = items[i - 1], before = last?.end ?? from, kind = r.step.mode;
-    bar.append(put(el("b", { className: `${kind} ${r.end <= now ? "past" : r.start <= now ? "on" : ""}` }), a, w));
+    bar.append(put(el("b", { className: `${kind} ${r.end <= now ? "past" : r.start <= now ? "on" : ""}${r.name === AI_NAME ? " byai" : ""}` }), a, w));
+    // 추천으로 넣은 가동 위에 작은 얼굴을 붙입니다. "지금" 글자와 겹치면 뺍니다.
+    if (r.name === AI_NAME && Math.abs(a + w / 2 - Math.min(W - pinHalf, Math.max(pinHalf, here))) > pinHalf + font * .9) strip.append(put(face("on", true), a + w / 2));
     let [ta, tw] = free(a, w);
     if (wide && tw <= font * 2.6) [ta, tw, short] = [a, w, true];
     if (wide) bar.append(put(lines(`${kind} ${r.end <= now ? "past" : "dark"}`, stepMode(r.step), text), ta, tw));

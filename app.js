@@ -1,14 +1,15 @@
 // 로그인과 첫 화면
-import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.15.2";
-import { AWAY, OFF, ONDOL, ROOM, clock, getAlert, getCard, getHeat, getLastRun, getNows, getOperation, getRemaining, getTotals, isReadDue, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.15.2";
-import { logRow, openData, openLog } from "./records.js?v=1.15.2";
-import { hasChart, showTemps } from "./temps.js?v=1.15.2";
-import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.15.2";
-import { ITEMS, openSettings, setLimits, whenSettingsClosed } from "./settings.js?v=1.15.2";
-import { openBills } from "./bills.js?v=1.15.2";
-import { addPoint, openMonitor, showMonitor, whenMonitorClosed } from "./monitor.js?v=1.15.2";
-import "./awake.js?v=1.15.2";
-import { checkUpdate } from "./update.js?v=1.15.2";
+import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.16.0";
+import { AWAY, OFF, ONDOL, ROOM, clock, getAlert, getCard, getHeat, getLastRun, getNows, getOperation, getRemaining, getTotals, isReadDue, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.16.0";
+import { logRow, openData, openLog } from "./records.js?v=1.16.0";
+import { hasChart, showTemps } from "./temps.js?v=1.16.0";
+import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.16.0";
+import { ITEMS, openSettings, setLimits, whenSettingsClosed } from "./settings.js?v=1.16.0";
+import { openBills } from "./bills.js?v=1.16.0";
+import { adopt, planCard, plansOf } from "./ai.js?v=1.16.0";
+import { addPoint, openMonitor, showMonitor, whenMonitorClosed, whenPlanActs } from "./monitor.js?v=1.16.0";
+import "./awake.js?v=1.16.0";
+import { checkUpdate } from "./update.js?v=1.16.0";
 
 
 const MODE_NAMES = { [OFF]: "꺼짐", [ROOM]: "실내난방", [ONDOL]: "온돌", [AWAY]: "외출", "0105": "목욕", "0107": "24시간 예약", "0108": "반복 예약", "0114": "온수전용" };
@@ -61,6 +62,7 @@ async function refresh({ byUser = false, keepMessage = false, light = null } = {
   try {
     const next = await send(monitor ? { action: "home", temps: true, monitor, light } : hasChart() ? { action: "home", temps: true } : { action: "home" });
     if (isOld()) return;
+    next.schedule = adopt(next.schedule);
     next.temps ??= data?.temps; // 그래프를 읽지 못했으면 이전 그래프를 둡니다.
     next.outside ??= data?.outside;
     next.stateAt = next.readAt;
@@ -97,6 +99,7 @@ async function command(body, before) {
   await run(async () => {
     say(before);
     const result = await send(body);
+    if (result.schedule) result.schedule = adopt(result.schedule);
     data = { ...data, ...result, stateAt: result.readAt };
     setLimits(result.limits);
     done = result.text ? `${result.text} 확인됨` : body.action === "start" ? "시작했습니다" : "모두 정지했습니다";
@@ -242,6 +245,19 @@ $("logout").onclick = $("navLogout").onclick = async () => {
   openLogin();
 };
 
+/** AI 추천을 적용하거나 되돌립니다. 확인은 카드에서 이미 받았습니다. */
+async function actPlan(plan, action) {
+  if (isAsking()) return;
+  cancel();
+  await run(async () => {
+    say("보내는 중...");
+    data = { ...data, schedule: adopt(await send({ action, id: plan.id })) };
+    say({ aiApply: "AI 추천을 적용했습니다", aiSkip: "이번 추천은 지웠습니다", aiUndo: "원래 예약으로 돌아왔습니다" }[action], "ok");
+  });
+  if (getToken()) await refresh({ keepMessage: true });
+}
+whenPlanActs(actPlan);
+
 // ---------- 다른 화면 ----------
 const go = (openPage) => async () => {
   if (isAsking()) return;
@@ -385,6 +401,7 @@ function showSchedule() {
   const s = data?.schedule, now = toKorea(Date.now());
   $("operation").hidden = !s;
   $("steps").replaceChildren();
+  $("aiPlans").replaceChildren(...plansOf(s, now).slice(0, 2).map((p) => planCard(p, now, actPlan, busy)));
   $("rows").replaceChildren();
   const totals = data && getTotals(data.days, data.logs, now);
   $("totals").hidden = !totals;

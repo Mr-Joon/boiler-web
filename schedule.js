@@ -1,10 +1,11 @@
 // 예약 화면: 즐겨찾기 목록 → 즐겨찾기 편집 → 단계 편집. 저장을 눌러야 서버에 적용됩니다.
-import { $, ask, button, choose, close, el, icon, open, send, stepRow, temp, toggle } from "./core.js?v=1.15.2";
-import { ITEMS, maxStop, setLimits } from "./settings.js?v=1.15.2";
+import { $, ask, button, choose, close, el, icon, open, send, stepRow, temp, toggle } from "./core.js?v=1.16.0";
+import { face, planCard, plansOf } from "./ai.js?v=1.16.0";
+import { ITEMS, maxStop, setLimits } from "./settings.js?v=1.16.0";
 import {
   DAY_NAMES, MAX_NAME, MAX_STEPS, afterText, checkFavorite, checkSchedule, conflictsOf, dayExpect, daysText, describe, favoriteDays, fillName, fullRepeatText, getHandovers, isRepeat,
   lengthText, minuteText, setEnd, shortTime, stepMinutes, stepRuns, stepTimeText, summaryText, toKorea, weekExpect,
-} from "./logic.js?v=1.15.2";
+} from "./logic.js?v=1.16.0";
 
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 const byStart = (steps) => [...steps].sort((a, b) => a.start - b.start);
@@ -146,6 +147,30 @@ $("scheduleSave").onclick = async () => {
     () => schedule.enabled ? `저장했습니다. ${describe(schedule, toKorea(Date.now()))}` : "저장했습니다. 예약은 꺼져 있습니다.");
 };
 
+/** AI 추천을 적용하거나 되돌립니다. 여기서 고치던 예약은 그대로 둡니다. */
+async function actPlan(plan, action) {
+  if (busy) return;
+  busy = true;
+  say("보내는 중...");
+  show();
+  try {
+    const next = await send({ action, id: plan.id });
+    schedule.ai = saved.ai = next.ai;
+    say({ aiApply: "AI 추천을 적용했습니다.", aiSkip: "이번 추천은 지웠습니다.", aiUndo: "원래 예약으로 돌아왔습니다." }[action] + (changed ? " 고친 예약은 저장을 눌러야 적용됩니다." : ""), "ok");
+  } catch (e) {
+    say(e.message, "error");
+  } finally {
+    busy = false;
+    show();
+  }
+}
+/** 맨 위의 추천. 없으면 자는 얼굴로 알립니다. */
+function planCards() {
+  const now = toKorea(Date.now()), plans = plansOf(schedule, now);
+  if (!plans.length) return [el("section", { className: "card ai none" }, face("sleep"), el("b", { textContent: "AI 추천 스케줄" }), el("small", { textContent: "지금은 추천할 것이 없습니다. 내 예약대로 움직입니다." }))];
+  return [...plans.map((p) => { const card = planCard(p, now, actPlan, busy); card.classList.add("card"); return card; }), el("p", { className: "small", textContent: "추천을 적용한 기간에만 아래 예약 대신 움직입니다. 내 예약은 바뀌지 않고, 끝나면 그대로 돌아옵니다." })];
+}
+
 function mark() {
   changed = true;
   say("저장을 눌러야 적용됩니다.", "changed");
@@ -205,7 +230,7 @@ function show() {
   list.replaceChildren();
   if (!schedule) return;
   const handovers = getHandovers(schedule);
-  list.append(
+  list.append(...planCards(),
     el("section", { className: "card line" }, el("b", { className: "grow", textContent: "예약 사용" }), toggle(schedule.enabled, "예약 사용", (on) => { schedule.enabled = on; mark(); }, busy)),
     el("section", { className: "card" }, expectLine("일주일 예상 (켜 둔 예약)", weekExpect(schedule))),
     ...(schedule.quick ? [el("p", { className: "small orange", textContent: "즉시 시작 중입니다. 즐겨찾기는 즉시 정지한 뒤 다시 켜야 작동합니다." })] : []),

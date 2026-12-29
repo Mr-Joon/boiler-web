@@ -15,8 +15,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=1.15.2">
-<script type="module" src="app.js?v=1.15.2"></script>
+<link rel="stylesheet" href="style.css?v=1.16.0">
+<script type="module" src="app.js?v=1.16.0"></script>
 </head>
 <body>
 <noscript>자바스크립트를 켜 주세요.</noscript>
@@ -102,6 +102,7 @@
 
   <section class="card schedule" id="scheduleCard">
     <div class="title"><i id="scheduleIcon" data-icon="schedule"></i><b id="scheduleTitle" class="grow">예약 확인 중</b><span id="scheduleBadge" class="badge" hidden></span></div>
+    <div id="aiPlans"></div>
     <div id="progress" class="progress" hidden><span></span><progress max="1" value="0"></progress><span></span><b class="orange"></b></div>
     <b id="note" class="note" hidden></b>
     <!-- 예약 명령이 이어서 실패하면 진행과 단계 대신 보입니다. -->
@@ -222,6 +223,18 @@
 </main>
 
 <dialog id="ask"><form method="dialog"><h2></h2><p></p><div class="actions"><button class="button" value="no">취소</button><button class="button main" value="yes"></button></div></form></dialog>
+<template id="faces">
+<svg class="face large" viewBox="0 0 48 44" aria-hidden="true"><path d="M24 10V5" stroke="#C9B8FF" stroke-width="2.5" stroke-linecap="round"/><path d="M24 0L25.7 3.2L29 5L25.7 6.8L24 10L22.3 6.8L19 5L22.3 3.2Z" fill="#FFD23F"/><rect x="0" y="20" width="6" height="12" rx="3" fill="#A48DF0"/><rect x="42" y="20" width="6" height="12" rx="3" fill="#A48DF0"/><rect x="4" y="9" width="40" height="34" rx="13" fill="#C9B8FF"/><rect x="8" y="13.500" width="32" height="25" rx="10" fill="#2A1B52"/>
+<g data-face="new" fill="#7FE3BE" stroke="#7FE3BE"><circle cx="17" cy="23" r="3.6" stroke="none"/><circle cx="31" cy="23" r="3.6" stroke="none"/><path d="M18.500 30.500Q24 35 29.500 30.500" fill="none" stroke-width="2.800" stroke-linecap="round"/></g>
+<g data-face="on" fill="#7FE3BE" stroke="#7FE3BE"><path d="M12.800 24.500Q17 18.500 21.200 24.500M26.800 24.500Q31 18.500 35.200 24.500" fill="none" stroke-width="3.200" stroke-linecap="round"/><path d="M17.500 29Q24 37.500 30.500 29Z" stroke="none"/></g>
+<g data-face="low" fill="#FFB27A" stroke="#FFB27A"><circle cx="17" cy="25" r="3.600" stroke="none"/><circle cx="31" cy="25" r="3.600" stroke="none"/><path d="M12.500 19.500L20 17.200M35.500 19.500L28 17.200" fill="none" stroke-width="2.600" stroke-linecap="round"/><path d="M19 34Q24 30 29 34" fill="none" stroke-width="2.800" stroke-linecap="round"/></g>
+<g data-face="sleep" stroke="#A9CBFF" fill="none" stroke-linecap="round"><path d="M12.800 23.500Q17 27.500 21.200 23.500M26.800 23.500Q31 27.500 35.200 23.500" stroke-width="3.200"/><circle cx="24" cy="32" r="2.400" fill="#A9CBFF" stroke="none"/></g></svg>
+<svg class="face small" viewBox="0 0 32 28" aria-hidden="true"><rect x="0" y="0" width="32" height="28" rx="10" fill="#C9B8FF"/><rect x="2.500" y="2.500" width="27" height="23" rx="8" fill="#2A1B52"/>
+<g data-face="new" fill="#7FE3BE" stroke="#7FE3BE"><circle cx="10" cy="11" r="3.600" stroke="none"/><circle cx="22" cy="11" r="3.600" stroke="none"/><path d="M10 18.500Q16 23 22 18.500" fill="none" stroke-width="3" stroke-linecap="round"/></g>
+<g data-face="on" fill="#7FE3BE" stroke="#7FE3BE"><path d="M6.500 12.500Q10 6.500 13.500 12.500M18.500 12.500Q22 6.500 25.500 12.500" fill="none" stroke-width="3.400" stroke-linecap="round"/><path d="M9 16.500Q16 25.500 23 16.500Z" stroke="none"/></g>
+<g data-face="low" fill="#FFB27A" stroke="#FFB27A"><circle cx="10" cy="12.500" r="3.600" stroke="none"/><circle cx="22" cy="12.500" r="3.600" stroke="none"/><path d="M10.500 22Q16 17 21.500 22" fill="none" stroke-width="3" stroke-linecap="round"/></g>
+<g data-face="sleep" stroke="#A9CBFF" fill="none" stroke-linecap="round"><path d="M6.500 11Q10 15 13.500 11M18.500 11Q22 15 25.500 11" stroke-width="3.400"/><circle cx="16" cy="19.500" r="2.400" fill="#A9CBFF" stroke="none"/></g></svg>
+</template>
 <template id="flame"><svg class="flame" viewBox="4 0 50 68" aria-hidden="true"><path class="outer" d="M30 2C34 16 52 24 52 44C52 57 42 66 29 66C16 66 6 57 6 44C6 34 12 28 15 20C18 24 20 27 21 31C27 24 31 14 30 2Z"/><g transform="translate(13.5 30) scale(.54)"><path class="inner" d="M30 2C34 16 52 24 52 44C52 57 42 66 29 66C16 66 6 57 6 44C6 34 12 28 15 20C18 24 20 27 21 31C27 24 31 14 30 2Z"/></g></svg></template>
 </body>
 </html>
