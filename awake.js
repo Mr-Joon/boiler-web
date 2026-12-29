@@ -1,6 +1,6 @@
 // 화면 안 꺼짐과 밤에 어둡게. 기기마다 따로 저장합니다.
-import { $, current } from "./core.js?v=1.16.0";
-import { clock, shortTime, toKorea } from "./logic.js?v=1.16.0";
+import { $, current } from "./core.js?v=1.17.0";
+import { clock, shortTime, toKorea } from "./logic.js?v=1.17.0";
 
 const AWAKE = "boiler-awake", DIM = "boiler-dim", LOST = "boiler-awake-lost";
 const memory = {}; // 저장할 수 없는 브라우저에서는 이번 화면에서만 유지

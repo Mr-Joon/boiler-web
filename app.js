@@ -1,15 +1,15 @@
 // 로그인과 첫 화면
-import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.16.0";
-import { AWAY, OFF, ONDOL, ROOM, clock, getAlert, getCard, getHeat, getLastRun, getNows, getOperation, getRemaining, getTotals, isReadDue, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.16.0";
-import { logRow, openData, openLog } from "./records.js?v=1.16.0";
-import { hasChart, showTemps } from "./temps.js?v=1.16.0";
-import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.16.0";
-import { ITEMS, openSettings, setLimits, whenSettingsClosed } from "./settings.js?v=1.16.0";
-import { openBills } from "./bills.js?v=1.16.0";
-import { adopt, planCard, plansOf } from "./ai.js?v=1.16.0";
-import { addPoint, openMonitor, showMonitor, whenMonitorClosed, whenPlanActs } from "./monitor.js?v=1.16.0";
-import "./awake.js?v=1.16.0";
-import { checkUpdate } from "./update.js?v=1.16.0";
+import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.17.0";
+import { AWAY, OFF, ONDOL, ROOM, clock, getAlert, getCard, getHeat, getLastRun, getNows, getOperation, getRemaining, getTotals, isReadDue, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.17.0";
+import { logRow, openData, openLog } from "./records.js?v=1.17.0";
+import { hasChart, showTemps } from "./temps.js?v=1.17.0";
+import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.17.0";
+import { ITEMS, openSettings, setLimits, whenSettingsClosed } from "./settings.js?v=1.17.0";
+import { openBills } from "./bills.js?v=1.17.0";
+import { adopt, planCard, plansOf } from "./ai.js?v=1.17.0";
+import { addPoint, openMonitor, showMonitor, whenMonitorClosed, whenPlanActs } from "./monitor.js?v=1.17.0";
+import "./awake.js?v=1.17.0";
+import { checkUpdate } from "./update.js?v=1.17.0";
 
 
 const MODE_NAMES = { [OFF]: "꺼짐", [ROOM]: "실내난방", [ONDOL]: "온돌", [AWAY]: "외출", "0105": "목욕", "0107": "24시간 예약", "0108": "반복 예약", "0114": "온수전용" };
@@ -60,12 +60,14 @@ async function refresh({ byUser = false, keepMessage = false, light = null } = {
   }
   let more = null;
   try {
-    const next = await send(monitor ? { action: "home", temps: true, monitor, light } : hasChart() ? { action: "home", temps: true } : { action: "home" });
+    // 앱과 같은 값을 보도록 서버가 방금 읽은 상태를 같이 씁니다. 조회를 직접 누르면 새로 읽습니다.
+    const next = await send({ action: "home", ...(monitor ? { temps: true, monitor, light } : hasChart() ? { temps: true } : {}), ...(byUser ? { fresh: true } : {}) });
     if (isOld()) return;
     next.schedule = adopt(next.schedule);
     next.temps ??= data?.temps; // 그래프를 읽지 못했으면 이전 그래프를 둡니다.
     next.outside ??= data?.outside;
-    next.stateAt = next.readAt;
+    next.stateAt ??= next.readAt;
+    if (!light && data?.stateAt > next.stateAt) [next.state, next.stateAt] = [data.state, data.stateAt]; // 이미 더 새로운 상태를 보여 주고 있습니다.
     if (light) {
       const saved = next.sample?.at > data.stateAt ? next.sample : null; // 예약 서버가 더 나중에 읽은 상태가 있으면 씁니다.
       next.state = { ...data.state, ...saved?.state };
@@ -74,7 +76,7 @@ async function refresh({ byUser = false, keepMessage = false, light = null } = {
     data = next;
     if (!light) {
       problem = "";
-      addPoint(next.state, next.readAt);
+      addPoint(next.state, next.stateAt);
       fails = 0;
     } else if (!again && isReadDue(data, Date.now())) more = false; // 방금 단계가 바뀐 것을 알았으면 상태도 바로 읽습니다.
     setLimits(next.limits);
@@ -100,7 +102,7 @@ async function command(body, before) {
     say(before);
     const result = await send(body);
     if (result.schedule) result.schedule = adopt(result.schedule);
-    data = { ...data, ...result, stateAt: result.readAt };
+    data = { ...data, ...result, stateAt: result.stateAt ?? result.readAt };
     setLimits(result.limits);
     done = result.text ? `${result.text} 확인됨` : body.action === "start" ? "시작했습니다" : "모두 정지했습니다";
     say(`${done} · 조절기 화면도 확인해 주세요`, "ok");

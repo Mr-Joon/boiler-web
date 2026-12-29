@@ -1,11 +1,11 @@
 // 예약 화면: 즐겨찾기 목록 → 즐겨찾기 편집 → 단계 편집. 저장을 눌러야 서버에 적용됩니다.
-import { $, ask, button, choose, close, el, icon, open, send, stepRow, temp, toggle } from "./core.js?v=1.16.0";
-import { face, planCard, plansOf } from "./ai.js?v=1.16.0";
-import { ITEMS, maxStop, setLimits } from "./settings.js?v=1.16.0";
+import { $, ask, button, choose, close, el, icon, open, send, stepRow, temp, toggle } from "./core.js?v=1.17.0";
+import { face, planCard, plansOf } from "./ai.js?v=1.17.0";
+import { ITEMS, maxStop, setLimits } from "./settings.js?v=1.17.0";
 import {
   DAY_NAMES, MAX_NAME, MAX_STEPS, afterText, checkFavorite, checkSchedule, conflictsOf, dayExpect, daysText, describe, favoriteDays, fillName, fullRepeatText, getHandovers, isRepeat,
   lengthText, minuteText, setEnd, shortTime, stepMinutes, stepRuns, stepTimeText, summaryText, toKorea, weekExpect,
-} from "./logic.js?v=1.16.0";
+} from "./logic.js?v=1.17.0";
 
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 const byStart = (steps) => [...steps].sort((a, b) => a.start - b.start);
@@ -143,9 +143,12 @@ $("scheduleSave").onclick = async () => {
   }
   const { enabled, stopTemp, favorites } = schedule;
   $("scheduleReload").hidden = true;
-  await work("저장 중...", { action: "save", enabled, stopTemp, favorites, before: { enabled: saved.enabled, stopTemp: saved.stopTemp, favorites: saved.favorites } },
-    () => schedule.enabled ? `저장했습니다. ${describe(schedule, toKorea(Date.now()))}` : "저장했습니다. 예약은 꺼져 있습니다.");
+  await work("저장하고 보일러에 보내는 중...", { action: "save", enabled, stopTemp, favorites, before: { enabled: saved.enabled, stopTemp: saved.stopTemp, favorites: saved.favorites } },
+    () => savedText(saved.sent) + (saved.sent === "retry" ? "" : schedule.enabled ? ` ${describe(schedule, toKorea(Date.now()))}` : " 예약은 꺼져 있습니다."));
 };
+
+/** 저장한 뒤의 안내. 지금 가동과 관계있으면 보일러에도 바로 보냅니다. */
+const savedText = (sent) => sent === "sent" ? "저장하고 보일러에 보냈습니다." : sent === "retry" ? "저장했습니다. 보일러에는 전달되지 않아 다시 보내는 중입니다." : "저장했습니다.";
 
 /** AI 추천을 적용하거나 되돌립니다. 여기서 고치던 예약은 그대로 둡니다. */
 async function actPlan(plan, action) {

@@ -1,6 +1,6 @@
 // 최근 24시간 온도 그래프 (아이패드와 PC의 가로 화면에만 있습니다.)
-import { $ } from "./core.js?v=1.16.0";
-import { MIN, clock, getRuns, toKorea } from "./logic.js?v=1.16.0";
+import { $ } from "./core.js?v=1.17.0";
+import { MIN, clock, getRuns, toKorea } from "./logic.js?v=1.17.0";
 
 const DAY = 1440 * MIN;
 let last = null; // 화면 크기가 바뀌면 다시 그릴 내용
