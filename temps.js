@@ -1,11 +1,23 @@
 // 최근 24시간 온도 그래프 (아이패드와 PC의 가로 화면에만 있습니다.)
-import { $ } from "./core.js?v=1.18.0";
-import { averageOf, MIN, clock, getRuns, toKorea } from "./logic.js?v=1.18.0";
+import { $ } from "./core.js?v=1.19.0";
+import { averageOf, MIN, clock, getRuns, lengthText, toKorea } from "./logic.js?v=1.19.0";
 
 const DAY = 1440 * MIN;
 let last = null; // 화면 크기가 바뀌면 다시 그릴 내용
 
 export const hasChart = () => $("temps").offsetParent !== null || matchMedia("(min-width: 1000px) and (min-height: 800px) and (orientation: landscape)").matches;
+
+/** 가동 구간 위에 가동한 시간을 적습니다. 바로 앞의 글자와 겹치면 건너뜁니다. */
+export function labelRuns(runs, from, now, x, [left, right], y, font, label) {
+  let last = left - font;
+  for (const [start, end] of runs) {
+    const text = `${lengthText(Math.max(1, Math.round((end - start) / MIN)))}${end >= now ? "째" : ""}`, half = [...text].reduce((sum, c) => sum + (/[0-9 ]/.test(c) ? .56 : .95), 0) * font / 2;
+    const middle = Math.min(right - half, Math.max(left + half, (x(Math.max(start, from)) + x(end)) / 2));
+    if (middle - half < last + font * .3) continue;
+    label(middle, y, text, "#FFD9BC", "middle");
+    last = middle + half;
+  }
+}
 
 /** temps: [시각, 실내, 난방수] 목록 */
 export function showTemps(temps, logs, readAt) {
@@ -34,7 +46,8 @@ export function showTemps(temps, logs, readAt) {
   const left = rem * 3.6, right = W - rem * .5, bottom = H - font * 1.6, gap = rem * .75;
   const x = (t) => left + (t - from) / DAY * (right - left);
   // 보일러가 돈 시간
-  for (const [start, end] of getRuns(logs ?? [], now)) if (end > from) {
+  const runs = getRuns(logs ?? [], now).filter(([, end]) => end > from);
+  for (const [start, end] of runs) {
     const x1 = x(Math.max(start, from));
     add("rect", { x: x1, y: 0, width: Math.max(1.5, x(end) - x1), height: bottom, fill: "#FFB27A", opacity: .2 });
   }
@@ -43,9 +56,10 @@ export function showTemps(temps, logs, readAt) {
     add("line", { x1: x(t), x2: x(t), y1: 0, y2: bottom, stroke: "#ffffff1a" });
     if (x(t) > left + font && x(t) < right - font) label(x(t), H - font * .3, clock(t), "#CBC1D6", "middle");
   }
+  labelRuns(runs, from, now, x, [left, right], font * .9, font, label);
   // 실내와 난방수는 변하는 폭이 크게 달라 눈금을 따로 씁니다.
   const roomBottom = (bottom - gap) * .4;
-  line("room", "실내", "#7BE0B8", 0, roomBottom, 2, 4);
+  line("room", "실내", "#7BE0B8", font * 1.2, roomBottom, 2, 4);
   line("water", "난방수", "#FFB27A", roomBottom + gap, bottom, 10, 20);
 
   function line(key, name, color, top, base, unit, least) {

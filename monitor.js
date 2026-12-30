@@ -1,15 +1,17 @@
 // 모니터 화면: 패드나 PC를 가로로 켜 두고 봅니다. AI 추천을 적용하는 것 말고는 명령을 보내지 않습니다.
-import { $, choose, close, current, el, icon, iconEl, open, send, temp } from "./core.js?v=1.18.0";
+import { $, choose, close, current, el, icon, iconEl, open, send, temp } from "./core.js?v=1.19.0";
 import {
   AWAY, DAY_NAMES, MIN, OFF, ONDOL, ROOM, averageOf, clock, feelsLike, getAlert, getCard, getFails, getLines, getNows, getOperation, getRemaining, getRuns, getStages, getToday, getTotals, getTrack, getTrend,
   lengthText, stageName, startOfDay, stepMode, toKorea, waterChange, weatherLook, windName,
-} from "./logic.js?v=1.18.0";
-import { AI_NAME, confirmPlan, face, faceOf, plansOf } from "./ai.js?v=1.18.0";
-import { awakeText, canAwake, isAwake } from "./awake.js?v=1.18.0";
+} from "./logic.js?v=1.19.0";
+import { labelRuns } from "./temps.js?v=1.19.0";
+import { AI_NAME, confirmPlan, face, faceOf, plansOf } from "./ai.js?v=1.19.0";
+import { awakeText, canAwake, isAwake } from "./awake.js?v=1.19.0";
 
 const DAY = 1440 * MIN, HOUR = 60 * MIN;
 const MODES = { [OFF]: "꺼짐", [ROOM]: "실내난방", [ONDOL]: "온돌", [AWAY]: "외출", "0105": "목욕", "0107": "24시간 예약", "0108": "반복 예약", "0114": "온수전용" };
-const PERIODS = [["1", "1시간"], ["6", "6시간"], ["24", "24시간"], ["7d", "7일"], ["30d", "30일"]];
+const PERIODS = [["1", "1시간"], ["6", "6시간"], ["day", "오늘"], ["7d", "7일"], ["30d", "30일"], ["run", "가동"]];
+const SOURCES = { day: "7d", "7d": "7d", "30d": "30d" }; // 서버에서 따로 받는 자료
 const AVERAGE_COLORS = { water: "#FFD9BC", room: "#BFF3DF" }; // 평균 점선 (바깥 온도에는 긋지 않습니다)
 const COLORS = { water: "#FFB27A", room: "#7BE0B8", outside: "#A9CBFF" };
 const one = (v) => (Math.round(v * 10) / 10 + 0).toFixed(1); // "-0.0"으로 보이지 않게 합니다.
@@ -230,24 +232,43 @@ function drawLogs(now) {
 
 // ---------- 온도 그래프 ----------
 async function load(key) {
-  if (loading || (long[key] && Date.now() - long[key].at < 10 * MIN)) return;
+  // 날짜가 바뀌면 "어제"도 바뀌므로 바로 다시 읽습니다.
+  if (loading || (long[key] && Date.now() - long[key].at < 10 * MIN && startOfDay(toKorea(long[key].at)) === startOfDay(toKorea(Date.now())))) return;
   loading = key;
   try {
     long[key] = { at: Date.now(), ...await send({ action: "history", days: key === "7d" ? 7 : 30 }) };
   } catch (e) {
-    long[key] = { at: Date.now() - 9 * MIN, error: e.message, temps: long[key]?.temps ?? [], outside: long[key]?.outside ?? [], days: long[key]?.days ?? [] }; // 1분 뒤 다시 읽습니다.
+    long[key] = { ...long[key], at: Date.now() - 9 * MIN, error: e.message }; // 1분 뒤 다시 읽습니다.
   } finally { loading = ""; }
-  if (current() === "monitor") period in long && period !== key ? load(period) : drawChart();
+  if (current() === "monitor") drawChart(); // 그사이 기간을 바꿨으면 그 자료를 이어서 읽습니다.
 }
 
+/** 난방수 온도의 색. 뜨거울수록 밝습니다. */
+const HEAT = [[10, 58, 66, 118], [30, 120, 62, 110], [45, 214, 96, 84], [60, 255, 170, 96], [70, 255, 232, 150]];
+function warmth(temp) {
+  const i = Math.max(1, HEAT.findIndex((x) => x[0] >= temp)), [a, b] = temp >= 70 ? [HEAT.at(-2), HEAT.at(-1)] : [HEAT[i - 1], HEAT[i]];
+  const ratio = Math.min(1, Math.max(0, (temp - a[0]) / (b[0] - a[0])));
+  return `rgb(${[1, 2, 3].map((k) => Math.round(a[k] + (b[k] - a[k]) * ratio)).join(" ")})`;
+}
+/** 여러 줄의 [시각, 값]을 날짜별 평균으로 묶습니다. */
+function averageDays(rows, index) {
+  const days = new Map();
+  for (const row of rows ?? []) if (row[index] != null) { const day = startOfDay(toKorea(row[0])); days.set(day, [...(days.get(day) ?? []), row[index]]); }
+  return new Map([...days].map(([day, values]) => [day, values.reduce((a, b) => a + b, 0) / values.length]));
+}
+const dayText = (t) => `${new Date(t).getUTCMonth() + 1}/${new Date(t).getUTCDate()}`;
+
 function drawChart() {
-  const svg = $("mSvg"), box = svg.getBoundingClientRect(), W = box.width, H = box.height;
-  if (!W || !H || !data) return;
-  const far = period in long, saved = far ? long[period] : null;
-  if (far) load(period);
+  const svg = $("mSvg");
+  if (!data) return;
+  const source = SOURCES[period], saved = source ? long[source] : null, now = toKorea(data.readAt);
+  if (source) load(source);
+  drawParts(period === "day" ? saved : null, now); // 그래프의 너비가 달라지므로 먼저 놓습니다.
+  const box = svg.getBoundingClientRect(), W = box.width, H = box.height;
+  if (!W || !H) return;
   svg.replaceChildren();
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  const font = parseFloat(getComputedStyle(svg).fontSize), now = toKorea(data.readAt), length = far ? parseInt(period) * DAY : period * HOUR, from = now - length;
+  const font = parseFloat(getComputedStyle(svg).fontSize);
   const add = (tag, values, text) => {
     const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
     for (const k in values) node.setAttribute(k, values[k]);
@@ -255,49 +276,53 @@ function drawChart() {
     svg.append(node);
   };
   const label = (x, y, text, fill = "#CBC1D6", anchor = "start") => add("text", { x, y, fill, "text-anchor": anchor }, text);
+  const say = (text) => { $("mRange").textContent = `${saved?.error ? "새로 읽지 못함 · " : ""}${text}`; };
+  const paper = { svg, W, H, font, add, label, say, now, saved };
+  svg.setAttribute("aria-label", { "7d": "날짜와 시간별 난방수 온도", "30d": "날짜별 난방수 온도와 가동 시간", run: "가동마다 시작과 최고 난방수 온도" }[period] ?? "난방수, 실내, 바깥 온도 그래프");
+  if ((period === "7d" || period === "30d") && !saved?.temps?.length) {
+    say("");
+    return label(W / 2, H / 2, saved?.error ?? (saved ? "온도를 모으는 중입니다" : "불러오는 중..."), "#CBC1D6", "middle");
+  }
+  ({ "7d": drawWeek, "30d": drawMonth, run: drawRuns }[period] ?? drawLines)(paper);
+}
 
-  // 선마다 [시각, 값, 최저, 최고]. 하루나 한 시간으로 묶은 값은 그 가운데에 찍습니다.
-  const middle = period === "7d" ? HOUR / 2 : DAY / 2;
-  const series = far
-    ? { water: saved?.temps.map((x) => [x[0] + middle, x[4], x[5], x[6]]), room: saved?.temps.map((x) => [x[0] + middle, x[1], x[2], x[3]]), outside: saved?.outside.map((x) => [x[0] + middle, x[1], x[2], x[3]]) }
-    : { water: points().map((x) => [x[0], x[2]]), room: points().map((x) => [x[0], x[1]]), outside: [...(data.outside ?? []), ...(data.weather ? [[data.readAt, data.weather.temp]] : [])] };
-  for (const key in series) series[key] = (series[key] ?? []).map(([at, ...v]) => [Math.min(toKorea(at), now), ...v]).filter((x) => x[1] != null);
+/** 1시간, 6시간, 오늘: 난방수·실내·바깥의 선. 오늘은 0시부터 24시까지이고 어제의 난방수를 점선으로 겹칩니다. */
+function drawLines({ W, H, font, add, label, say, now, saved }) {
+  const today = period === "day", length = today ? DAY : period * HOUR, from = today ? startOfDay(now) : now - length;
+  // 선마다 [시각, 값]
+  const series = { water: points().map((x) => [x[0], x[2]]), room: points().map((x) => [x[0], x[1]]), outside: [...(data.outside ?? []), ...(data.weather ? [[data.readAt, data.weather.temp]] : [])] };
+  for (const key in series) series[key] = series[key].map(([at, value]) => [Math.min(toKorea(at), now), value]).filter((x) => x[1] != null);
   // 기간이 시작하기 바로 전 값에서 선이 이어지도록 하나를 남깁니다.
   for (const key in series) { const start = series[key].findIndex((x) => x[0] >= from); series[key] = start < 0 ? [] : series[key].slice(Math.max(0, start - 1)); }
-  if (!Object.values(series).some((x) => x.length > 1)) { $("mRange").textContent = ""; return label(W / 2, H / 2, saved?.error ?? (far && !saved ? "불러오는 중..." : "온도를 모으는 중입니다"), "#CBC1D6", "middle"); }
+  const before = today ? (saved?.yesterday ?? []).filter((x) => x[2] != null).map((x) => [toKorea(x[0]) + DAY, x[2]]).filter((x) => x[0] >= from && x[0] <= from + DAY) : [];
+  if (!before.length && !Object.values(series).some((x) => x.length > 1)) { say(""); return label(W / 2, H / 2, "온도를 모으는 중입니다", "#CBC1D6", "middle"); }
 
   const left = font * 7.6, right = W - font * .8, bottom = H - font * 1.7, x = (t) => left + (t - from) / length * (right - left);
   add("clipPath", { id: "mClip" });
-  svg.lastChild.append(Object.assign(document.createElementNS("http://www.w3.org/2000/svg", "rect")));
-  for (const [k, v] of Object.entries({ x: left, y: 0, width: right - left, height: bottom + 2 })) svg.lastChild.firstChild.setAttribute(k, v);
-  if (far) {
-    // 날짜별 가동 시간은 아래에서 올라오는 막대로
-    for (const d of saved?.days ?? []) {
-      const at = Date.parse(d.day), a = x(Math.max(at, from)), b = x(Math.min(at + DAY, now)), h = d.minutes / 1440 * bottom;
-      if (b > a) add("rect", { x: a + 1, y: bottom - h, width: Math.max(1, b - a - 2), height: h, fill: "#FFB27A", opacity: .25 });
-    }
-  } else for (const [start, end] of getRuns(data.logs ?? [], now)) if (end > from) { const a = x(Math.max(start, from)); add("rect", { x: a, y: 0, width: Math.max(1.5, x(end) - a), height: bottom, fill: "#FFB27A", opacity: .2 }); }
+  svgRect($("mSvg").lastChild, { x: left, y: 0, width: right - left, height: bottom + 2 });
+  const runs = getRuns(data.logs ?? [], now).filter(([, end]) => end > from);
+  for (const [start, end] of runs) { const a = x(Math.max(start, from)); add("rect", { x: a, y: 0, width: Math.max(1.5, x(end) - a), height: bottom, fill: "#FFB27A", opacity: .2 }); }
 
   // 시각 눈금
-  const unit = { 1: 10 * MIN, 6: HOUR, 24: 3 * HOUR, "7d": DAY, "30d": 5 * DAY }[period];
-  for (let t = Math.ceil(from / unit) * unit; t <= now; t += unit) {
-    const d = new Date(t), text = far ? `${d.getUTCMonth() + 1}/${d.getUTCDate()}${period === "7d" ? ` (${DAY_NAMES[d.getUTCDay()]})` : ""}` : clock(t);
+  const unit = { 1: 10 * MIN, 6: HOUR, day: 3 * HOUR }[period];
+  for (let t = Math.ceil(from / unit) * unit; t <= from + length; t += unit) {
     add("line", { x1: x(t), x2: x(t), y1: 0, y2: bottom, stroke: "#ffffff1f" });
-    if (x(t) > left + font * 1.5 && x(t) < right - font * 1.5) label(x(t), H - font * .3, text, "#CBC1D6", "middle");
+    if (x(t) > left + font * 1.5 && x(t) < right - font * 1.5) label(x(t), H - font * .3, clock(t), "#CBC1D6", "middle");
   }
+  labelRuns(runs, from, now, x, [left, right], font * .95, font, label);
 
-  const gap = font * .9, room = bottom - gap * 2, texts = [];
-  lane("water", "난방수", 0, room * .46, 10, 20);
-  lane("room", "실내", room * .46 + gap, room * .7 + gap, 1, 2);
-  lane("outside", "바깥", room * .7 + gap * 2, bottom, 1, 3);
-  $("mRange").textContent = `${saved?.error ? "새로 읽지 못함 · " : ""}${texts.join(" · ")}${far ? " · 막대는 가동 시간" : " · 밝은 띠는 가동"}`;
+  const gap = font * .9, height = bottom - gap * 2, texts = [];
+  lane("water", "난방수", font * 1.3, height * (today ? .56 : .46), 10, 20);
+  lane("room", "실내", height * (today ? .56 : .46) + gap, height * (today ? .76 : .7) + gap, 1, 2);
+  lane("outside", "바깥", height * (today ? .76 : .7) + gap * 2, bottom, 1, 3);
+  say(`${texts.join(" · ")}${today ? " · 흰 점선은 어제" : " · 밝은 띠는 가동"}`);
 
   function lane(key, name, top, base, step, least) {
-    const list = series[key], inside = list.filter((p) => p[0] >= from), values = list.flatMap((p) => p.slice(1)).filter((v) => v != null);
+    const list = series[key], inside = list.filter((p) => p[0] >= from), ghost = key === "water" ? before : [], values = [...list, ...ghost].map((p) => p[1]);
     label(font * .2, (top + base) / 2 + font * .35, name, COLORS[key]);
-    if (!inside.length) return;
-    const seen = inside.flatMap((p) => p.slice(1)).filter((v) => v != null), digits = (v) => key === "outside" ? one(v) : Math.round(v);
-    texts.push(`${name} ${digits(Math.min(...seen))}~${digits(Math.max(...seen))}℃`);
+    if (!values.length) return;
+    const digits = (v) => key === "outside" ? one(v) : Math.round(v), seen = inside.map((p) => p[1]);
+    if (seen.length) texts.push(`${name} ${digits(Math.min(...seen))}~${digits(Math.max(...seen))}℃`);
     let low = Math.floor(Math.min(...values) / step) * step, high = Math.ceil(Math.max(...values) / step) * step;
     while (high - low < least) { high += step; if (high - low < least) low -= step; }
     const y = (v) => base - (v - low) / (high - low) * (base - top - font * .3);
@@ -305,13 +330,13 @@ function drawChart() {
       add("line", { x1: left, x2: right, y1: y(v), y2: y(v), stroke: "#ffffff33" });
       label(left - font * .4, y(v) + (v === high ? font * .75 : 0), `${v}°`, "#CBC1D6", "end");
     }
-    const limit = far ? middle * 5 : key === "outside" ? 130 * MIN : 35 * MIN, parts = []; // 기록이 오래 비면 선을 잇지 않습니다.
-    for (const p of list) { if (!parts.length || p[0] - parts.at(-1).at(-1)[0] > limit) parts.push([]); parts.at(-1).push(p); }
-    const at = (p, i) => `${x(p[0]).toFixed(1)} ${y(p[i]).toFixed(1)}`;
-    for (const part of parts) {
-      if (far && part.length > 1) add("path", { d: `M${part.map((p) => at(p, 3)).join("L")}L${part.toReversed().map((p) => at(p, 2)).join("L")}Z`, fill: COLORS[key], opacity: .22, "clip-path": "url(#mClip)" });
-      add("path", { d: `M${part.map((p) => at(p, 1)).join("L")}`, fill: "none", stroke: COLORS[key], "stroke-width": font * .15, "stroke-linejoin": "round", "clip-path": "url(#mClip)" });
-    }
+    const limit = key === "outside" ? 130 * MIN : 35 * MIN; // 기록이 오래 비면 선을 잇지 않습니다.
+    const path = (rows, look) => {
+      let d = "";
+      rows.forEach((p, i) => { d += `${i && p[0] - rows[i - 1][0] <= limit ? "L" : "M"}${x(p[0]).toFixed(1)} ${y(p[1]).toFixed(1)}`; });
+      if (d) add("path", { d, fill: "none", "stroke-linejoin": "round", "clip-path": "url(#mClip)", ...look });
+    };
+    path(ghost, { stroke: "#F2F5F8", "stroke-width": font * .1, "stroke-dasharray": `${font * .3} ${font * .3}`, opacity: .75, class: "yesterday" });
     // 고른 기간의 평균. 글자는 위아래 눈금 숫자와 겹치지 않게 조금 옮깁니다.
     const average = AVERAGE_COLORS[key] ? averageOf(list, from, limit) : null;
     if (average !== null) {
@@ -319,9 +344,96 @@ function drawChart() {
       add("line", { x1: left, x2: right, y1: line, y2: line, stroke: AVERAGE_COLORS[key], "stroke-width": font * .1, "stroke-dasharray": `${font * .45} ${font * .35}`, class: "average" });
       if (above <= below) label(left - font * .4, Math.min(below, Math.max(above, line + font * .35)), `평균 ${key === "room" ? average.toFixed(1) : Math.round(average)}°`, AVERAGE_COLORS[key], "end");
     }
+    path(list, { stroke: COLORS[key], "stroke-width": font * (today && key === "water" ? .19 : .15) });
     // 1시간과 6시간은 받은 값마다 점을 찍습니다.
-    for (const p of far || +period <= 6 ? inside : inside.slice(-1)) add("circle", { cx: x(p[0]), cy: y(p[1]), r: p === inside.at(-1) ? font * .28 : font * .16, fill: COLORS[key] });
+    for (const p of today ? inside.slice(-1) : inside) add("circle", { cx: x(p[0]), cy: y(p[1]), r: p === inside.at(-1) ? font * .28 : font * .16, fill: COLORS[key] });
   }
+}
+function svgRect(parent, values) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+  for (const k in values) node.setAttribute(k, values[k]);
+  parent.append(node);
+}
+
+/** 7일: 날짜마다 한 줄, 30분마다 한 칸 */
+function drawWeek({ W, H, font, add, label, say, now, saved }) {
+  const today = startOfDay(now), slots = new Map((saved.slots ?? []).map(([at, water]) => [toKorea(at), water]));
+  const rooms = averageDays(saved.temps, 1), outsides = averageDays(saved.outside, 1);
+  const left = font * 5.2, right = W - font * 11.4, top = font * 1.3, row = (H - top - font * 1.6) / 7, cell = (right - left) / 48;
+  for (const [i, text] of ["난방수", "실내", "바깥"].entries()) label(right + font * (3.4 + i * 3.8), font * .9, text, "#CBC1D6", "end");
+  for (let i = 0; i < 7; i++) {
+    const day = today - (6 - i) * DAY, y = top + i * row, middle = y + row / 2 + font * .35, waters = [];
+    label(left - font * .5, middle, `${dayText(day)} ${DAY_NAMES[new Date(day).getUTCDay()]}`, i === 6 ? "#F2F5F8" : "#CBC1D6", "end");
+    for (let k = 0; k < 48; k++) {
+      const water = slots.get(day + k * 30 * MIN);
+      if (water != null) waters.push(water);
+      add("rect", { x: left + k * cell, y: y + row * .06, width: cell * .9, height: row * .88, rx: Math.min(3, cell * .2), fill: water != null ? warmth(water) : "#ffffff12" });
+    }
+    const texts = [waters.length ? `${Math.round(waters.reduce((a, b) => a + b, 0) / waters.length)}°` : "-", rooms.has(day) ? `${one(rooms.get(day))}°` : "-", outsides.has(day) ? `${one(outsides.get(day))}°` : "-"];
+    texts.forEach((text, n) => label(right + font * (3.4 + n * 3.8), middle, text, [AVERAGE_COLORS.water, AVERAGE_COLORS.room, COLORS.outside][n], "end"));
+  }
+  for (let hour = 0; hour < 24; hour += 3) label(left + hour * 2 * cell, H - font * .3, `${hour}시`);
+  say("난방수 · 밝을수록 뜨거움 · 한 칸 30분 · 오른쪽은 하루 평균");
+}
+
+/** 30일: 날짜마다 난방수의 최저~최고 막대와 평균, 아래에 가동 시간 */
+function drawMonth({ W, H, font, add, label, say, now, saved }) {
+  const today = startOfDay(now), temps = new Map(saved.temps.map((x) => [startOfDay(toKorea(x[0])), x])), runs = new Map((saved.days ?? []).map((d) => [Date.parse(d.day), d.minutes]));
+  const left = font * 3.4, right = W - font * .8, bottom = H - font * 1.7, middle = bottom * .66, unit = (right - left) / 30, width = unit * .64;
+  const y = (v) => middle - v / 70 * (middle - font * .6), most = Math.max(60, ...runs.values()), h = (m) => m / most * (bottom - middle - font * 1.9);
+  for (const v of [0, 35, 70]) { add("line", { x1: left, x2: right, y1: y(v), y2: y(v), stroke: "#ffffff2e" }); label(left - font * .4, y(v) + font * .35, `${v}°`, "#CBC1D6", "end"); }
+  label(left - font * .4, bottom - font * .3, "가동", COLORS.outside, "end");
+  for (let i = 0; i < 30; i++) {
+    const day = today - (29 - i) * DAY, a = left + i * unit + (unit - width) / 2, center = a + width / 2, temp = temps.get(day), minutes = runs.get(day);
+    if (temp?.[4] != null) {
+      add("rect", { x: a, y: y(Math.min(70, temp[6])), width, height: Math.max(2, y(temp[5]) - y(Math.min(70, temp[6]))), rx: Math.min(4, width / 4), fill: COLORS.water });
+      add("rect", { x: a - unit * .08, y: y(temp[4]) - font * .1, width: width + unit * .16, height: font * .2, fill: "#fff" });
+    }
+    if (minutes) {
+      add("rect", { x: a, y: bottom - h(minutes), width, height: h(minutes), rx: Math.min(3, width / 4), fill: COLORS.outside });
+      if (unit > font * 1.7) label(center, bottom - h(minutes) - font * .35, (minutes / 60).toFixed(1), "#CBC1D6", "middle");
+    }
+    if ((29 - i) % 5 === 0) label(Math.min(center, W - font * 1.6), H - font * .3, dayText(day), "#CBC1D6", "middle");
+  }
+  say("막대 최저~최고 · 흰 선 평균 · 아래는 가동 시간(시간)");
+}
+
+/** 가동: 최근 24시간의 가동마다 시작할 때와 가장 높았던 난방수 온도 */
+function drawRuns({ W, H, font, add, label, say, now }) {
+  const water = points().filter((x) => x[2] != null).map((x) => [toKorea(x[0]), x[2]]);
+  const all = getRuns(data.logs ?? [], now).filter(([start]) => start > now - DAY), bottom = H - font * 1.6, fit = Math.max(1, Math.floor(bottom / (font * 1.7))), runs = all.slice(-fit);
+  if (!runs.length) { say(""); return label(W / 2, H / 2, "최근 24시간 동안 가동이 없습니다", "#CBC1D6", "middle"); }
+  const left = font * 10, right = W - font * 11, row = Math.min(font * 3, bottom / runs.length), x = (v) => left + v / 70 * (right - left);
+  for (const v of [0, 20, 40, 60]) { add("line", { x1: x(v), x2: x(v), y1: 0, y2: bottom, stroke: "#ffffff1f" }); label(x(v), H - font * .3, `${v}°`, "#CBC1D6", "middle"); }
+  runs.forEach(([start, end], i) => {
+    const y = row * (i + .5), text = y + font * .35, on = end >= now;
+    // 시작할 때의 온도는 바로 앞의 기록에서, 최고 온도는 멈춘 뒤 잠깐 더 오르는 것까지 봅니다.
+    const first = water.findLast((p) => p[0] <= start + MIN && p[0] > start - 35 * MIN)?.[1], inside = water.filter((p) => p[0] >= start && p[0] <= end + 6 * MIN).map((p) => p[1]), high = inside.length ? Math.max(...inside) : null;
+    label(font * 7, text, `${start < startOfDay(now) ? "어제 " : ""}${clock(start)}`, "#F2F5F8", "end");
+    if (first != null && high != null) add("line", { x1: x(first), x2: x(high), y1: y, y2: y, stroke: COLORS.water, "stroke-width": font * .6, "stroke-linecap": "round", opacity: .6 });
+    if (first != null) { add("circle", { cx: x(first), cy: y, r: font * .45, fill: "#7FA8E8" }); label(x(first) - font * .8, text, `${first}°`, "#CBC1D6", "end"); }
+    if (high != null) { add("circle", { cx: x(high), cy: y, r: font * .45, fill: "#FF7A6B" }); label(x(high) + font * .8, text, `${high}°`, "#F2F5F8"); }
+    label(W - font * .8, text, `${lengthText(Math.max(1, Math.round((end - start) / MIN)))}${on ? "째" : " 가동"}`, on ? COLORS.water : "#CBC1D6", "end");
+  });
+  say(`최근 24시간 · 파랑은 시작할 때, 빨강은 최고 온도${all.length > runs.length ? ` · 최근 ${runs.length}번` : ""}`);
+}
+
+/** 오늘 그래프 옆의 시간대 카드. 진행 중인 시간대는 어제의 같은 시각까지와 비교합니다. */
+const PARTS = [["새벽", 0, 6], ["아침", 6, 12], ["낮", 12, 17], ["저녁", 17, 24]];
+function drawParts(saved, now) {
+  $("mParts").hidden = period !== "day";
+  if (period !== "day") return;
+  const today = startOfDay(now), rows = points().map((p) => [toKorea(p[0]), p[1], p[2]]), past = (saved?.yesterday ?? []).map((p) => [toKorea(p[0]) + DAY, p[1], p[2]]);
+  const average = (list, index, from, to) => averageOf(list.filter((p) => p[index] != null && p[0] <= to).map((p) => [p[0], p[index]]), from, 35 * MIN);
+  $("mParts").replaceChildren(...PARTS.map(([name, start, end]) => {
+    const from = today + start * HOUR, to = today + end * HOUR, isNow = now >= from && now < to, isNext = now < from, until = Math.min(to, now);
+    const water = isNext ? null : average(rows, 2, from, until), room = isNext ? null : average(rows, 1, from, until), old = average(past, 2, from, isNow ? until : to);
+    const change = water !== null && old !== null ? Math.round(water) - Math.round(old) : null;
+    return el("div", { className: isNow ? "on" : isNext ? "later" : "" }, el("small", {}, `${name} ${start}~${end}시`, isNow ? el("em", { textContent: "진행 중" }) : ""),
+      el("b", { textContent: water === null ? "--" : `${Math.round(water)}℃` }),
+      el("small", { textContent: isNext ? (old === null ? "" : `어제 ${Math.round(old)}°`) : change === null ? "" : change ? `어제보다 ${change > 0 ? "+" : "−"}${Math.abs(change)}°` : "어제와 같음" }),
+      room === null ? "" : el("small", { className: "room", textContent: `실내 ${one(room)}°` }));
+  }));
 }
 new ResizeObserver(() => { if (current() !== "monitor" || !data?.state) return; drawStages(toKorea(Date.now())); drawChart(); }).observe($("mSvg"));
 
