@@ -1,15 +1,16 @@
 // 모니터 화면: 패드나 PC를 가로로 켜 두고 봅니다. AI 추천을 적용하는 것 말고는 명령을 보내지 않습니다.
-import { $, choose, close, current, el, icon, iconEl, open, send, temp } from "./core.js?v=1.17.0";
+import { $, choose, close, current, el, icon, iconEl, open, send, temp } from "./core.js?v=1.18.0";
 import {
-  AWAY, DAY_NAMES, MIN, OFF, ONDOL, ROOM, clock, feelsLike, getAlert, getCard, getFails, getLines, getNows, getOperation, getRemaining, getRuns, getStages, getToday, getTotals, getTrack, getTrend,
+  AWAY, DAY_NAMES, MIN, OFF, ONDOL, ROOM, averageOf, clock, feelsLike, getAlert, getCard, getFails, getLines, getNows, getOperation, getRemaining, getRuns, getStages, getToday, getTotals, getTrack, getTrend,
   lengthText, stageName, startOfDay, stepMode, toKorea, waterChange, weatherLook, windName,
-} from "./logic.js?v=1.17.0";
-import { AI_NAME, confirmPlan, face, faceOf, plansOf } from "./ai.js?v=1.17.0";
-import { awakeText, canAwake, isAwake } from "./awake.js?v=1.17.0";
+} from "./logic.js?v=1.18.0";
+import { AI_NAME, confirmPlan, face, faceOf, plansOf } from "./ai.js?v=1.18.0";
+import { awakeText, canAwake, isAwake } from "./awake.js?v=1.18.0";
 
 const DAY = 1440 * MIN, HOUR = 60 * MIN;
 const MODES = { [OFF]: "꺼짐", [ROOM]: "실내난방", [ONDOL]: "온돌", [AWAY]: "외출", "0105": "목욕", "0107": "24시간 예약", "0108": "반복 예약", "0114": "온수전용" };
 const PERIODS = [["1", "1시간"], ["6", "6시간"], ["24", "24시간"], ["7d", "7일"], ["30d", "30일"]];
+const AVERAGE_COLORS = { water: "#FFD9BC", room: "#BFF3DF" }; // 평균 점선 (바깥 온도에는 긋지 않습니다)
 const COLORS = { water: "#FFB27A", room: "#7BE0B8", outside: "#A9CBFF" };
 const one = (v) => (Math.round(v * 10) / 10 + 0).toFixed(1); // "-0.0"으로 보이지 않게 합니다.
 
@@ -265,7 +266,7 @@ function drawChart() {
   for (const key in series) { const start = series[key].findIndex((x) => x[0] >= from); series[key] = start < 0 ? [] : series[key].slice(Math.max(0, start - 1)); }
   if (!Object.values(series).some((x) => x.length > 1)) { $("mRange").textContent = ""; return label(W / 2, H / 2, saved?.error ?? (far && !saved ? "불러오는 중..." : "온도를 모으는 중입니다"), "#CBC1D6", "middle"); }
 
-  const left = font * 5.5, right = W - font * .8, bottom = H - font * 1.7, x = (t) => left + (t - from) / length * (right - left);
+  const left = font * 7.6, right = W - font * .8, bottom = H - font * 1.7, x = (t) => left + (t - from) / length * (right - left);
   add("clipPath", { id: "mClip" });
   svg.lastChild.append(Object.assign(document.createElementNS("http://www.w3.org/2000/svg", "rect")));
   for (const [k, v] of Object.entries({ x: left, y: 0, width: right - left, height: bottom + 2 })) svg.lastChild.firstChild.setAttribute(k, v);
@@ -310,6 +311,13 @@ function drawChart() {
     for (const part of parts) {
       if (far && part.length > 1) add("path", { d: `M${part.map((p) => at(p, 3)).join("L")}L${part.toReversed().map((p) => at(p, 2)).join("L")}Z`, fill: COLORS[key], opacity: .22, "clip-path": "url(#mClip)" });
       add("path", { d: `M${part.map((p) => at(p, 1)).join("L")}`, fill: "none", stroke: COLORS[key], "stroke-width": font * .15, "stroke-linejoin": "round", "clip-path": "url(#mClip)" });
+    }
+    // 고른 기간의 평균. 글자는 위아래 눈금 숫자와 겹치지 않게 조금 옮깁니다.
+    const average = AVERAGE_COLORS[key] ? averageOf(list, from, limit) : null;
+    if (average !== null) {
+      const line = y(average), above = y(high) + font * 1.85, below = y(low) - font * 1.1;
+      add("line", { x1: left, x2: right, y1: line, y2: line, stroke: AVERAGE_COLORS[key], "stroke-width": font * .1, "stroke-dasharray": `${font * .45} ${font * .35}`, class: "average" });
+      if (above <= below) label(left - font * .4, Math.min(below, Math.max(above, line + font * .35)), `평균 ${key === "room" ? average.toFixed(1) : Math.round(average)}°`, AVERAGE_COLORS[key], "end");
     }
     // 1시간과 6시간은 받은 값마다 점을 찍습니다.
     for (const p of far || +period <= 6 ? inside : inside.slice(-1)) add("circle", { cx: x(p[0]), cy: y(p[1]), r: p === inside.at(-1) ? font * .28 : font * .16, fill: COLORS[key] });

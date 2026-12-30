@@ -1,6 +1,6 @@
 // 최근 24시간 온도 그래프 (아이패드와 PC의 가로 화면에만 있습니다.)
-import { $ } from "./core.js?v=1.17.0";
-import { MIN, clock, getRuns, toKorea } from "./logic.js?v=1.17.0";
+import { $ } from "./core.js?v=1.18.0";
+import { averageOf, MIN, clock, getRuns, toKorea } from "./logic.js?v=1.18.0";
 
 const DAY = 1440 * MIN;
 let last = null; // 화면 크기가 바뀌면 다시 그릴 내용
@@ -31,7 +31,7 @@ export function showTemps(temps, logs, readAt) {
     return;
   }
 
-  const left = rem * 2.5, right = W - rem * .5, bottom = H - font * 1.6, gap = rem * .75;
+  const left = rem * 3.6, right = W - rem * .5, bottom = H - font * 1.6, gap = rem * .75;
   const x = (t) => left + (t - from) / DAY * (right - left);
   // 보일러가 돈 시간
   for (const [start, end] of getRuns(logs ?? [], now)) if (end > from) {
@@ -65,6 +65,13 @@ export function showTemps(temps, logs, readAt) {
       d += `${before === null || p.at - before > 35 * MIN ? "M" : "L"}${x(p.at).toFixed(1)} ${y(p[key]).toFixed(1)}`;
       before = p.at;
       tail = p;
+    }
+    // 24시간 평균. 글자는 위아래 눈금 숫자와 겹치지 않게 조금 옮깁니다.
+    const average = averageOf(points.filter((p) => p[key] !== null).map((p) => [p.at, p[key]]), from, 35 * MIN);
+    if (average !== null) {
+      const middle = y(average), above = y(high) + font * 1.8, below = y(low) - font * 1.1, light = key === "room" ? "#BFF3DF" : "#FFD9BC";
+      add("line", { x1: left, x2: right, y1: middle, y2: middle, stroke: light, "stroke-width": 1.5, "stroke-dasharray": "6 5", class: "average" });
+      if (above <= below) label(left - rem * .375, Math.min(below, Math.max(above, middle + font * .35)), `평균 ${key === "room" ? average.toFixed(1) : Math.round(average)}°`, light, "end");
     }
     add("path", { d, stroke: color, "stroke-width": 2, "stroke-linejoin": "round" });
     add("circle", { cx: x(tail.at), cy: y(tail[key]), r: 3.5, fill: color });

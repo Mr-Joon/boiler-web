@@ -196,6 +196,22 @@ export function getLastRun(logs, now) {
   return "";
 }
 
+/**
+ * [시각, 값] 목록의 시간 평균. 가동 중에는 기록이 촘촘하고 쉴 때는 드물어서, 기록 사이의 길이까지 넣어 계산합니다.
+ * from 이전과 limit보다 오래 빈 구간은 뺍니다. 계산할 것이 없으면 null입니다.
+ */
+export function averageOf(points, from, limit) {
+  let sum = 0, time = 0;
+  for (let i = 1; i < points.length; i++) {
+    const [a, before] = points[i - 1], [b, after] = points[i];
+    if (b - a > limit || b <= from || b <= a) continue;
+    const start = Math.max(a, from), first = before + (after - before) * (start - a) / (b - a);
+    sum += (first + after) / 2 * (b - start);
+    time += b - start;
+  }
+  return time ? sum / time : null;
+}
+
 /** 예약과 즉시 시작으로 가동한 시간들 [시작, 끝]. logs는 이틀치이고, 가동 중이면 지금까지입니다. */
 export function getRuns(logs, now) {
   const runs = [];
