@@ -1,4 +1,4 @@
-@font-face { font-family: Icons; src: url(icons.woff2?v=1.19.0) format("woff2"); font-display: block; }
+@font-face { font-family: Icons; src: url(icons.woff2?v=1.19.1) format("woff2"); font-display: block; }
 /* 모서리: --r1 바깥 카드와 큰 버튼, --r2 안쪽 칸과 작은 버튼, --r3 칸 안에서 고른 조각 */
 :root { --r1: .875rem; --r2: .625rem; --r3: .5rem; color-scheme: dark; --text: #F2F5F8; --sub: #CBC1D6; --accent: #FFB27A; --ok: #7BE0B8; --error: #FF9A8C; --manual: #A9CBFF; --dark: #2E1639; }
 * { box-sizing: border-box; margin: 0; }
@@ -206,8 +206,11 @@ ul { list-style: none; padding: 0; } li { overflow-wrap: anywhere; } .logs li { 
   #scheduleBody > .steprow, #scheduleBody > .button { width: 100%; max-width: 26rem; justify-self: center; }
 }
 /* 패드는 손가락으로 누르기 좋게 전체를 키웁니다. */
-@media (min-width: 700px) and (min-height: 600px) { html { font-size: 18px; } }
-@media (min-width: 800px) and (min-height: 1000px) { html { font-size: 20px; } }
+/* 첫 화면이 스크롤 없이 들어오도록 높이에 맞춥니다. 가로는 높이의 1/36.5, 세로는 1/60.5이면 모두 들어갑니다. */
+@media (min-width: 700px) and (orientation: portrait) { html { font-size: clamp(16px, 1.65svh, 18px); } }
+@media (min-width: 800px) and (orientation: portrait) { html { font-size: clamp(16px, 1.65svh, 20px); } }
+@media (min-width: 700px) and (min-height: 500px) and (orientation: landscape) { html { font-size: clamp(13.5px, 2.74svh, 18px); } }
+@media (min-width: 800px) and (min-height: 1000px) and (orientation: landscape) { html { font-size: 20px; } }
 
 /* ==================== 가로로 넓은 화면: 왼쪽 조작, 오른쪽 예약 ==================== */
 @media (min-width: 700px) and (orientation: landscape) {
@@ -223,7 +226,7 @@ ul { list-style: none; padding: 0; } li { overflow-wrap: anywhere; } .logs li { 
 }
 /* ==================== PC ==================== */
 @media (min-width: 1200px) and (orientation: landscape) {
-  html { font-size: 17px; }
+  html { font-size: clamp(13.5px, 2.74svh, 17px); }
   body:not([data-page="login"]) { padding-left: 10.5rem; }
   body:not([data-page="login"]) #nav {
     position: fixed; inset: 0 auto 0 0; width: 10.5rem; padding: calc(1.25rem + env(safe-area-inset-top)) .75rem calc(1.25rem + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: .375rem; background: #12101F8c; border-right: 1px solid #ffffff1f;
@@ -242,13 +245,15 @@ ul { list-style: none; padding: 0; } li { overflow-wrap: anywhere; } .logs li { 
 }
 /* 최근 24시간 온도: 온도 조절이 좁아지지 않는 가로 화면에만 */
 @media (min-width: 1000px) and (min-height: 800px) and (orientation: landscape) {
-  .temps { display: flex; flex-direction: column; height: 27dvh; margin-top: .75rem; padding-top: .625rem; border-top: 1px solid #ffffff24; } .temps .title { margin-bottom: .25rem; }
+  .temps { display: flex; flex-direction: column; height: 26dvh; margin-top: .75rem; padding-top: .625rem; border-top: 1px solid #ffffff24; } .temps .title { margin-bottom: .25rem; }
   .temps svg { flex: 1; min-height: 0; width: 100%; fill: none; }
 }
 @media (min-width: 1800px) and (min-height: 1000px) and (orientation: landscape) { html { font-size: 20px; } }
 /* 마우스를 올렸을 때 */
 @media (hover: hover) { .button:not(:disabled):hover, .round:not(:disabled):hover, .group button:not(:disabled):hover, .days button:hover, .stepcard:hover, #nav button:hover, .plain:hover { filter: brightness(1.18); } #nav button:hover { background: #ffffff14; } .button.white:hover, .button.main:not(:disabled):hover { filter: brightness(.93); } #scheduleCard:hover, #recent:hover { border-color: #ffffff59; } }
-@media (max-height: 599px) { .recent { display: none !important; } } /* 휴대폰을 가로로 눕혔을 때 */
+/* 한두 줄도 보여 줄 수 없는 높이에서는 최근 기록을 숨깁니다. AI 추천 카드가 있으면 자리가 더 필요합니다. */
+@media (max-height: 639px) { .recent { display: none !important; } }
+@media (max-height: 719px) { #home:has(#aiPlans .ai) .recent { display: none !important; } }
 
 /* ==================== 모니터 (가로 화면에서 보기만 하는 화면) ==================== */
 #openMonitorButton { display: none; } #screenSettings .line > .grow { display: grid; } #awakeNote { white-space: pre-line; } #screenSettings #awakeChoice { flex: none; } #screenSettings .group button { flex: none; white-space: nowrap; padding: 0 .75rem; min-height: 2.125rem; font-size: .75rem; }
@@ -317,6 +322,12 @@ body[data-page="monitor"] { padding-left: 0 !important; } body[data-page="monito
 .ai.none { grid-template-rows: auto auto; } .ai.none small { color: var(--sub); }
 /* 첫 화면: 적용한 추천은 두 줄만 보이고 누르면 펼칩니다. 휴대폰에서는 한 화면에 들어오게 더 작게 */
 #aiPlans .ai.on { cursor: pointer; } #aiPlans .ai.on:not(.open) > :is(dl, .actions) { display: none; }
+/* 높이가 모자란 패드와 PC: 새 추천은 이유와 단추만 보이고, 누르면 바뀌는 내용을 펼칩니다. */
+@media (max-height: 899px), (orientation: portrait) and (max-height: 1399px) { #aiPlans .ai:not(.open) dl { display: none; } }
+/* 새 추천이 오면 이미 적용한 추천은 잠시 숨깁니다. (예약 화면에는 그대로 보입니다.) */
+@media (min-width: 700px) and (max-height: 819px), (min-width: 700px) and (orientation: portrait) and (max-height: 1399px) { #aiPlans:has(.ai:not(.on)) .ai.on, #home:has(#aiPlans .ai:not(.on)) .recent { display: none !important; } }
+@media (min-width: 700px) and (max-height: 719px) { #scheduleCard:has(.ai:not(.on)) dl#rows { margin-top: .25rem; gap: .0625rem 0; } }
+@media (min-width: 700px) and (max-height: 719px), (min-width: 700px) and (orientation: portrait) and (max-height: 1399px) { #aiPlans .ai { padding: .25rem .5rem; margin: .125rem 0; } #aiPlans .ai:not(.on) .actions { margin-top: .125rem; } #aiPlans .ai .button { min-height: 1.75rem; padding-top: .125rem; padding-bottom: .125rem; } #aiPlans .ai:not(.on) .face.large { width: 2.5rem; height: 2.3rem; } }
 @media (max-width: 699px), (max-height: 499px) { #aiPlans .ai { padding: .25rem .5rem; margin: .125rem 0; } #aiPlans .face.large { width: 2.5rem; height: 2.3rem; } #aiPlans .ai:not(.open) dl { display: none; } #aiPlans .ai .button { min-height: 2rem; } }
 /* 모니터 */
 .track .badge.aion { background: #C9B8FF; color: #2A1B52; } .track .badge .face.small { margin: -.2em 0 -.2em -.25em; } .track .badge.offer { border: 0; font: inherit; font-size: .85em; font-weight: 700; background: #FFB27A; color: #3B1D06; cursor: pointer; }
