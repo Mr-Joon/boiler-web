@@ -15,8 +15,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=1.21.0">
-<script type="module" src="app.js?v=1.21.0"></script>
+<link rel="stylesheet" href="style.css?v=1.22.0">
+<script type="module" src="app.js?v=1.22.0"></script>
 </head>
 <body>
 <noscript>자바스크립트를 켜 주세요.</noscript>
@@ -187,8 +187,11 @@
 <main id="bills" class="page" hidden>
   <header><button class="button small" data-back><i data-icon="back"></i>뒤로</button><h1 class="grow">요금 (LPG)</h1></header>
   <div class="body" id="billsBody" hidden>
-    <section class="card block" id="billsEmpty"><b>청구서를 넣어 주세요</b><p class="lines">사용 기간과 청구 금액을 넣으면 가동 시간으로 오늘, 이번 주, 이번 달, 올해 요금을 예상합니다.</p><button id="billAddFirst" class="button main"><i data-icon="plus"></i>첫 청구서 넣기</button></section>
-    <section class="card block" id="costs"><div class="line"><b class="grow">예상 요금</b><small id="costRate"></small></div><div id="costBoxes"></div><small id="costNote" class="lines"></small><small>온수와 가스레인지 사용량이 섞여 있어 실제와 차이가 날 수 있습니다.</small></section>
+    <section class="card block" id="billsEmpty"><b>청구서를 넣어 주세요</b><p class="lines">사용 기간과 청구 금액을 넣으면 가동 시간과 계량기 숫자로 오늘, 이번 주, 이번 달, 올해 요금을 예상합니다.</p><button id="billAddFirst" class="button main"><i data-icon="plus"></i>첫 청구서 넣기</button></section>
+    <section class="card block" id="costs"><div class="line"><b class="grow">예상 요금</b><small id="costRate"></small></div><div id="costBoxes"></div><div id="costMix" hidden><div class="bar"><i></i><i></i></div><div class="line"><small class="orange"></small><small></small></div></div><small id="costNote" class="lines"></small><small id="costHint">온수와 가스레인지 사용량이 섞여 있어 실제와 차이가 날 수 있습니다.</small></section>
+    <section class="card block" id="meterCard"><b>계량기 숫자</b>
+      <form id="meterForm"><input id="meterValue" inputmode="decimal" autocomplete="off" maxlength="10" placeholder="예: 963.25" aria-label="계량기 숫자"><button id="meterSave" class="button main">저장</button></form>
+      <small id="meterNote" class="lines"></small><ul id="meterList"></ul></section>
     <section class="card block" id="units"><div class="line"><b class="grow">1㎥당 요금</b><small id="unitChange"></small></div><div id="unitBars"></div><small id="baseChange"></small></section>
     <section class="card block" id="billCard"><div class="line"><b class="grow">청구서</b><small>누르면 고치기</small></div><ul id="billList"></ul></section>
   </div>

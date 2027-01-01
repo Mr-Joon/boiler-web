@@ -1,11 +1,11 @@
 // 예약 화면: 즐겨찾기 목록 → 즐겨찾기 편집 → 단계 편집. 저장을 눌러야 서버에 적용됩니다.
-import { $, ask, button, choose, close, el, icon, open, send, stepRow, temp, toggle } from "./core.js?v=1.21.0";
-import { face, planCard, plansOf } from "./ai.js?v=1.21.0";
-import { ITEMS, maxStop, setLimits } from "./settings.js?v=1.21.0";
+import { $, ask, button, choose, close, el, icon, open, send, stepRow, temp, toggle } from "./core.js?v=1.22.0";
+import { face, planCard, plansOf } from "./ai.js?v=1.22.0";
+import { ITEMS, maxStop, setLimits } from "./settings.js?v=1.22.0";
 import {
   DAY_NAMES, MAX_NAME, MAX_STEPS, afterText, checkFavorite, checkSchedule, conflictsOf, dayExpect, daysText, describe, favoriteDays, fillName, fullRepeatText, getHandovers, isRepeat,
   lengthText, minuteText, setEnd, shortTime, stepMinutes, stepRuns, stepTimeText, summaryText, toKorea, weekExpect,
-} from "./logic.js?v=1.21.0";
+} from "./logic.js?v=1.22.0";
 
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 const byStart = (steps) => [...steps].sort((a, b) => a.start - b.start);

@@ -1,6 +1,6 @@
 // 요금 화면과 청구서 편집 화면. 예상 요금은 서버가 계산합니다. (금액은 원, 사용량은 LPG ㎥)
-import { $, ask, close, el, open, send } from "./core.js?v=1.21.0";
-import { dateOf, lengthText, toKorea } from "./logic.js?v=1.21.0";
+import { $, ask, close, el, open, send } from "./core.js?v=1.22.0";
+import { dateOf, lengthText, shortTime, toKorea } from "./logic.js?v=1.22.0";
 
 const won = (n) => `${Math.round(n).toLocaleString("ko-KR")}원`;
 /** 예상값은 100원 단위로 보여 줍니다. */
@@ -16,6 +16,7 @@ const NOTES = {
 };
 
 let data = null, busy = false;
+const mix = $("costMix"), [mixKnown, mixGuess] = mix.querySelectorAll("small"); // 그릴 때마다 "이번 달" 칸으로 옮깁니다.
 
 export function openBills() {
   open({ id: "bills" });
@@ -55,20 +56,34 @@ function show() {
   if (!data) return;
   const { bills, minutes, costs, rate, lastYear } = data;
   $("billsEmpty").hidden = bills.length > 0;
-  $("costs").hidden = $("units").hidden = $("billCard").hidden = !bills.length;
+  $("costs").hidden = $("units").hidden = $("meterCard").hidden = $("billCard").hidden = !bills.length;
   if (!bills.length) return;
 
   $("costRate").textContent = rate ? `1시간 가동 = 약 ${rate.perHour.toFixed(2)}㎥` : "";
-  $("costNote").textContent = rate ? NOTES[rate.level] : "가동 시간이 하루 넘게 쌓이면 오늘 요금도 계산합니다.";
+  const reads = data.meter?.reads ?? [], start = data.meter?.start, metered = costs.monthUsage != null;
+  $("costNote").textContent = metered ? `계량기 숫자로 계산했습니다 · 마지막 ${reads.length ? shortTime(toKorea(reads[0].at)) : short(start.date)}\n오늘과 이번 주는 가동한 시간만큼 나눈 어림값입니다.` : rate ? NOTES[rate.level] : "가동 시간이 하루 넘게 쌓이면 오늘 요금도 계산합니다.";
   if (costs.yearMissing) $("costNote").textContent += `\n올해 청구서가 없는 ${costs.yearMissing}일은 뺐습니다.`;
   $("costNote").className = rate?.level === "exact" ? "lines" : "lines orange";
   const box = (title, cost, note) => el("div", {}, el("small", { textContent: title }), el("b", { textContent: about(cost) }), el("small", { textContent: note }));
   const year = Number(today().slice(0, 4)), from = (date) => date.endsWith("-01-01") ? "" : ` (${short(date)}부터)`;
+  const end = `${costs.monthTo && !costs.monthFrom.endsWith("-01") ? short(costs.monthTo) : "말일"}까지 ${about(costs.monthEnd)}`, cubic = (v) => `${v.toFixed(1)}㎥`;
+  mix.hidden = !metered; // 온수와 가스레인지도 계량기에 들어 있습니다.
+  $("costHint").hidden = metered;
+  if (metered) {
+    const all = Math.max(costs.monthUsage / (costs.month || 1) * costs.monthEnd, costs.monthUsage, .001), part = (v) => `${v / all * 100}%`, guess = Math.max(0, costs.monthUsage - costs.monthMetered);
+    const [known, added] = mix.querySelectorAll(".bar i");
+    known.style.width = part(costs.monthMetered);
+    added.style.width = part(guess);
+    mixKnown.textContent = `계량기 ${cubic(costs.monthMetered)}`;
+    mixGuess.textContent = `그 뒤 추정 ${cubic(guess)}`;
+  }
+  showMeter(start, reads);
   $("costBoxes").replaceChildren(
-    box("오늘", costs.today, lengthText(minutes.today) + (costs.todayUsage == null ? "" : ` · ${costs.todayUsage.toFixed(1)}㎥`)),
-    box("이번 주", costs.week, `가동 ${lengthText(minutes.week)}`),
-    box(`이번 달${costs.monthFrom && !costs.monthFrom.endsWith("-01") ? ` (${short(costs.monthFrom)}부터)` : ""}`, costs.month, `${costs.monthTo && !costs.monthFrom.endsWith("-01") ? short(costs.monthTo) : "말일"}까지 ${about(costs.monthEnd)}`),
+    box(`이번 달${costs.monthFrom && !costs.monthFrom.endsWith("-01") ? ` (${short(costs.monthFrom)}부터)` : ""}`, costs.month, `${metered ? `${cubic(costs.monthUsage)} · ` : ""}${end}`),
+    box("오늘", costs.today, lengthText(minutes.today) + (costs.todayUsage == null ? "" : ` · ${cubic(costs.todayUsage)}`)),
+    box("이번 주", costs.week, `가동 ${lengthText(minutes.week)}${costs.weekUsage == null ? "" : ` · ${cubic(costs.weekUsage)}`}`),
     box("올해" + from(costs.yearFrom), costs.year, lastYear ? `${year - 1}년${from(lastYear.from)} ${about(lastYear.cost)}` : "청구서 + 그 뒤 예상"));
+  $("costBoxes").firstElementChild.append(mix);
 
   const [now, before] = bills, change = before ? Math.round(now.unit - before.unit) : 0;
   $("unitChange").textContent = !before ? "" : change ? `지난 청구보다 ${change > 0 ? "+" : "−"}${Math.abs(change).toLocaleString("ko-KR")}원` : "지난 청구와 같음";
@@ -85,6 +100,30 @@ function show() {
     el("span", { className: "grow" }, el("b", { textContent: `${b.start.slice(2, 4)}년 ${short(b.start)} – ${short(b.end)}` }), el("small", { textContent: `${b.days}일 · 1㎥당 ${won(b.unit)}` })),
     el("span", { className: "right" }, el("b", { textContent: won(b.amount) }), el("small", { textContent: volume(b.usage) }))))));
 }
+// ---------- 계량기 ----------
+/** 이번 청구 기간의 숫자를 최근 것부터. 차이는 바로 앞 숫자와의 사용량입니다. */
+function showMeter(start, reads) {
+  $("meterSave").disabled = $("meterValue").disabled = busy;
+  const from = start ? Date.parse(`${moveDay(start.date, 1)}T00:00:00+09:00`) : 0, rows = reads.filter((r) => Date.parse(r.at) > from);
+  const line = (text, value, more, kind, onclick) => el("li", {}, el("button", { type: "button", disabled: busy || !onclick, onclick }, el("span", { className: "grow", textContent: text }), el("b", { textContent: value.toLocaleString("ko-KR", { maximumFractionDigits: 3 }) }), el("small", { className: kind, textContent: more })));
+  $("meterList").replaceChildren(
+    ...rows.slice(0, 5).map((r, i) => { const before = rows[i + 1] ?? start; return line(shortTime(toKorea(r.at)), r.value, before ? `+${(r.value - before.value).toFixed(2)}㎥` : "", "orange", () => remove(r)); }),
+    ...(start ? [line(`청구서 ${short(start.date)} 검침`, start.value, "시작", "green")] : []));
+  $("meterNote").textContent = start ? "지금 계량기의 숫자를 적으면 추정이 실제 값으로 바뀝니다. 빨간 칸은 소수점 아래입니다." : "청구서의 금월검침을 몰라 아직 요금 계산에는 쓰지 못합니다.";
+}
+async function remove(r) {
+  if (busy || await ask("계량기 숫자 지우기", `${shortTime(toKorea(r.at))}에 적은 ${r.value}을(를) 지울까요?`, "지우기") !== "yes") return;
+  run("지웠습니다.", { action: "billSave", bill: { kind: "meterDelete", id: r.id } });
+}
+$("meterForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const value = read("meterValue");
+  if (busy || !data) return;
+  if (value === null) return say("계량기 숫자를 적어 주세요. 예: 963.25", "error");
+  $("meterValue").blur(); // 저장하면 자판을 닫습니다.
+  if (await run("계량기 숫자를 저장했습니다.", { action: "billSave", bill: { kind: "meter", value } })) $("meterValue").value = "";
+};
+
 $("billAdd").onclick = $("billAddFirst").onclick = () => edit(null);
 
 // ---------- 청구서 추가, 고치기 ----------
