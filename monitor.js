@@ -1,13 +1,13 @@
 // 모니터 화면: 패드나 PC를 가로로 켜 두고 봅니다. AI 추천을 적용하는 것 말고는 명령을 보내지 않습니다.
-import { $, choose, close, current, el, icon, iconEl, open, send, temp } from "./core.js?v=1.22.0";
+import { $, choose, close, current, el, icon, iconEl, open, send, temp } from "./core.js?v=1.22.1";
 import {
   AWAY, DAY_NAMES, MIN, OFF, ONDOL, ROOM, averageOf, clock, feelsLike, getAlert, getCard, getFails, getLines, getNows, getOperation, getRemaining, getRuns, getStages, getToday, getTotals, getTrack, getTrend,
   lengthText, stageName, startOfDay, stepMode, toKorea, waterChange, weatherLook, windName,
-} from "./logic.js?v=1.22.0";
-import { labelRuns } from "./temps.js?v=1.22.0";
-import { AI_NAME, confirmPlan, face, faceOf, plansOf } from "./ai.js?v=1.22.0";
-import { closeCat, openCat, setCat } from "./cat.js?v=1.22.0";
-import { awakeText, canAwake, isAwake } from "./awake.js?v=1.22.0";
+} from "./logic.js?v=1.22.1";
+import { labelRuns } from "./temps.js?v=1.22.1";
+import { AI_NAME, confirmPlan, face, faceOf, plansOf } from "./ai.js?v=1.22.1";
+import { closeCat, openCat, setCat } from "./cat.js?v=1.22.1";
+import { awakeText, canAwake, isAwake } from "./awake.js?v=1.22.1";
 
 const DAY = 1440 * MIN, HOUR = 60 * MIN;
 const MODES = { [OFF]: "꺼짐", [ROOM]: "실내난방", [ONDOL]: "온돌", [AWAY]: "외출", "0105": "목욕", "0107": "24시간 예약", "0108": "반복 예약", "0114": "온수전용" };
@@ -142,7 +142,7 @@ $("mStages").onkeydown = (e) => { if (["Enter", " "].includes(e.key) && e.target
 function drawStrip(strip, track, now, pinText) {
   if (!track) return strip.append(el("p", { textContent: "앞으로 예정된 가동이 없습니다" }));
   const lines = (className, ...texts) => el("span", { className }, ...texts.filter(Boolean).map((text) => el("em", { textContent: text })));
-  const { from, to, items } = track, W = strip.clientWidth, font = parseFloat(getComputedStyle(strip).fontSize), x = (t) => (Math.min(to, Math.max(from, t)) - from) / (to - from) * W;
+  const { from, to, items, since } = track, W = strip.clientWidth, font = parseFloat(getComputedStyle(strip).fontSize), x = (t) => (Math.min(to, Math.max(from, t)) - from) / (to - from) * W;
   const bar = el("div", { className: "bar" }), put = (node, left, width) => { node.style.left = `${left}px`; if (width != null) node.style.width = `${width}px`; return node; };
   const marks = [], here = x(now), pinHalf = pinText.length * font * .3;
   let short = false; // 지금 칸이 좁으면 선을 짧게 그려 글자를 가리지 않게 합니다.
@@ -159,7 +159,7 @@ function drawStrip(strip, track, now, pinText) {
     if (r.start > from) marks.push([0, a, wide ? clock(r.start) : `${clock(r.start)} ${stageName(r)}`]);
     if (r.end < to || i === items.length - 1) marks.push([1, x(r.end), clock(r.end)]);
     const [ga, gw] = free(x(before), a - x(before));
-    if (r.start > before && gw > font * 6.5) bar.append(put(lines("", before > from || i ? `멈춤 ${lengthText(Math.round((r.start - before) / MIN))}` : "멈춤", last && `실내 ${last.step.stopTemp ?? 10}℃`), ga, gw));
+    if (r.start > before && gw > font * 6.5) bar.append(put(lines("", before > from || i ? `멈춤 ${lengthText(Math.round((r.start - before) / MIN))}` : since ? `멈춤 ${lengthText(Math.round((r.start - since) / MIN))}` : "멈춤", last && `실내 ${last.step.stopTemp ?? 10}℃`), ga, gw));
   });
   const times = el("div", { className: "times" }), used = [];
   for (const [, at, text] of marks.sort((a, b) => a[0] - b[0])) { // 시작 시각을 먼저 놓고, 자리가 남으면 끝 시각도 적습니다.

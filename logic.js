@@ -52,7 +52,27 @@ function allRuns(s, now) {
         for (const [start, end] of stepRuns(step))
           if (start < cut) runs.push({ start: day + start * MIN, end: day + Math.min(end, cut) * MIN, step, favorite });
   }
+  const real = realRun(s, now), next = runs.reduce((first, r) => r.start > now && (!first || r.start < first.start) ? r : first, null);
+  if (real && !runs.some((r) => r.start <= now && r.end > real.start) && (!next || (next.start - real.end) / MIN > SHORT_STOP)) runs.push(real);
   return runs.sort((a, b) => a.start - b.start);
+}
+
+/**
+ * 기록에 남은 마지막 가동. 끝난 AI 추천이나 즉시 시작은 예약표에서 사라지므로, 언제부터 멈췄는지 알려면 기록을 봐야 합니다.
+ * 가동 중이거나 기록이 없으면 null입니다. logs는 최근 것부터입니다.
+ */
+function realRun(s, now) {
+  const minute = (log) => Math.floor(toKorea(log.at) / MIN) * MIN;
+  let end = null;
+  for (const log of s.logs ?? []) {
+    const m = log.message.match(/^(?:\[(.+?)\] )?(온돌|실내난방) (\d+)℃ 시작/);
+    if (log.message.includes("난방 멈춤")) end = { at: minute(log), temp: +(log.message.match(/실내 (\d+)℃/)?.[1] ?? 10) };
+    if (!m) continue;
+    if (!end || end.at > now || end.at <= minute(log)) return null;
+    const step = { days: [], start: 0, end: 0, mode: m[2] === "온돌" ? "ondol" : "room", temp: +m[3], heatingTemp: null, run: null, pause: null, stopTemp: end.temp };
+    return { real: true, start: minute(log), end: end.at, step, favorite: { name: m[1] ?? "즉시 시작", enabled: true, steps: [step] } };
+  }
+  return null;
 }
 
 /** 지금 속한 단계. 어제 시작해 자정을 넘긴 단계도 찾습니다. */
@@ -463,7 +483,7 @@ function segments(s, now) {
   runs.forEach((r, i) => {
     const next = runs[i + 1], joined = next && isJoined(r, next); // 곧 이어지는 단계는 멈추지 않습니다.
     list.push({ run: true, start: r.start, end: joined ? next.start : r.end, step: r.step, name: r.favorite.name });
-    if (next && !joined && next.start > r.end) list.push({ run: false, start: r.end, end: next.start, step: r.step, name: r.favorite.name });
+    if (next && !joined && next.start > r.end) list.push({ run: false, start: r.end, end: next.start, step: r.step, name: (r.real ? next : r).favorite.name });
   });
   return list;
 }
@@ -548,7 +568,7 @@ export function getTrack(s, now) {
   const from = Math.max(now - 180 * MIN, Math.min(past?.start ?? Infinity, on ? last.start : Infinity, now - 30 * MIN));
   const to = Math.min(now + 420 * MIN, Math.max(next.at(-1)?.end ?? 0, on ? last.end ?? now + 60 * MIN : 0, now + 30 * MIN));
   const items = runs.map((x) => ({ ...x, end: x.end ?? to })).filter((x) => x.end > from && x.start < to);
-  return { from, to, items };
+  return { from, to, items, since: runs.findLast((x) => x.end !== null && x.end <= from)?.end ?? null }; // since: 그리는 범위보다 앞에서 멈춘 시각
 }
 
 /**

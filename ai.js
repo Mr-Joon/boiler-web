@@ -1,6 +1,6 @@
 // AI 추천 스케줄: 표정, 카드, 적용과 원래대로
-import { $, ask, el } from "./core.js?v=1.22.0";
-import { lengthText, shortTime, toKorea } from "./logic.js?v=1.22.0";
+import { $, ask, el } from "./core.js?v=1.22.1";
+import { lengthText, shortTime, toKorea } from "./logic.js?v=1.22.1";
 
 export const AI_NAME = "AI 추천"; // 서버가 추천으로 넣은 가동에 붙이는 이름
 
