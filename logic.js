@@ -254,6 +254,16 @@ export function getTotals(days, logs, now) {
   };
 }
 
+// ---------- 요금의 "이번 달" ----------
+/** day일부터 세는 이번 달의 기간("12/16~1/15"). 1일부터면 빈 글자입니다. 시작하는 날이 없는 달은 말일부터 셉니다. */
+export function monthText(now, day) {
+  if (day === 1) return "";
+  const today = dayOf(now), d = new Date(today), y = d.getUTCFullYear(), m = d.getUTCMonth();
+  const startOf = (month) => Date.UTC(y, month, Math.min(day, new Date(Date.UTC(y, month + 1, 0)).getUTCDate()));
+  const month = startOf(m) <= today ? m : m - 1, text = (t) => `${new Date(t).getUTCMonth() + 1}/${new Date(t).getUTCDate()}`;
+  return `${text(startOf(month))}~${text(startOf(month + 1) - DAY)}`;
+}
+
 // ---------- 예상 가동 시간 ----------
 /** 단계 하나가 시작해서 끝날 때까지 가동하는 시간(분) */
 export const stepMinutes = (b) => stepRuns(b).reduce((sum, [start, end]) => sum + end - start, 0);

@@ -15,8 +15,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=1.20.0">
-<script type="module" src="app.js?v=1.20.0"></script>
+<link rel="stylesheet" href="style.css?v=1.21.0">
+<script type="module" src="app.js?v=1.21.0"></script>
 </head>
 <body>
 <noscript>자바스크립트를 켜 주세요.</noscript>
@@ -213,6 +213,9 @@
   <div class="body">
     <p class="small">온도 상한 · 이 온도까지만 고르고 예약할 수 있습니다. 앱과 웹에 함께 적용되며, 조절기와 귀뚜라미 앱에서 직접 바꾸는 온도는 막지 않습니다.</p>
     <div id="limits"></div>
+    <section class="card block" id="monthSettings"><b>요금 · 가족의 앱과 웹에 함께 적용</b>
+      <div class="line"><span class="grow"><b>이번 달 요금 기준</b><small id="monthNote"></small></span><div id="monthChoice"></div></div>
+    </section>
     <section class="card block" id="screenSettings"><b>화면 · 이 기기에만 적용</b>
       <div class="line"><span class="grow"><b>화면 안 꺼짐</b><small id="awakeNote"></small></span><div id="awakeChoice"></div></div>
       <div class="line"><span class="grow"><b>모니터 밤에 어둡게</b><small>22:00~06:00 · 누르면 1분 동안 밝아짐</small></span><span id="dimToggle"></span></div>

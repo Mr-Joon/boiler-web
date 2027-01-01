@@ -1,6 +1,7 @@
 // 설정 화면: 우리 집 온도 상한. 조절기가 받는 범위 안에서 정하며, 저장하면 앱과 웹에 함께 적용됩니다.
-import { $, ask, choose, el, iconEl, open, send, temp, toggle } from "./core.js?v=1.20.0";
-import { awakeText, getAwake, getDim, lostText, setAwake, setDim } from "./awake.js?v=1.20.0";
+import { $, ask, choose, el, iconEl, open, send, temp, toggle } from "./core.js?v=1.21.0";
+import { monthText, toKorea } from "./logic.js?v=1.21.0";
+import { awakeText, getAwake, getDim, lostText, setAwake, setDim } from "./awake.js?v=1.21.0";
 
 /**
  * 온도를 정할 수 있는 항목. 서버도 같은 범위로 다시 검사합니다.
@@ -46,6 +47,15 @@ function showScreen() {
   $("dimToggle").replaceChildren(toggle(getDim(), "모니터 밤에 어둡게", setDim));
 }
 addEventListener("awakechange", () => { $("awakeNote").textContent = [awakeText(), lostText()].filter(Boolean).join("\n"); });
+/** 이번 달 요금을 1일부터 셀지, 청구서의 사용 기간으로 셀지. 고르면 바로 저장합니다. */
+let month = null;
+function showMonth() {
+  const box = choose([["calendar", "월초~월말"], ["bill", "청구서"]], month?.basis, (basis) => { if (basis !== month?.basis) work("저장 중...", { action: "month", basis }, "저장했습니다."); });
+  for (const item of box.querySelectorAll("button")) item.disabled = busy || !month;
+  $("monthChoice").replaceChildren(box);
+  const period = month && monthText(toKorea(Date.now()), month.day);
+  $("monthNote").textContent = !month ? "불러오는 중" : month.basis === "calendar" ? "1일부터 말일까지" : period ? `지금 ${period} · 마지막 청구서 다음 날부터` : "마지막 청구서 다음 날부터 · 지금은 1일부터";
+}
 let onClosed = () => {};
 export const whenSettingsClosed = (action) => { onClosed = action; };
 
@@ -55,9 +65,10 @@ async function work(before, body, after) {
   say(before);
   build();
   try {
-    const { limits } = await send(body);
+    const { limits, month: next } = await send(body);
+    if (next) month = next;
     setLimits(limits);
-    wanted = Object.fromEntries(Object.keys(ITEMS).map((key) => [key, ITEMS[key].max]));
+    if (!wanted || body.action !== "month") wanted = Object.fromEntries(Object.keys(ITEMS).map((key) => [key, ITEMS[key].max]));
     say(after, "ok");
   } catch (e) {
     say(e.message, "error");
@@ -70,6 +81,7 @@ async function work(before, body, after) {
 /** 항목마다 카드를 만듭니다. 막대를 미는 동안에는 다시 만들지 않고 show로 글자만 바꿉니다. */
 let shows = [];
 function build() {
+  showMonth();
   shows = [];
   $("limits").replaceChildren(...Object.entries(ITEMS).map(([key, item]) => {
     const value = el("b"), note = el("small"), range = el("input", { type: "range", className: "range", min: item.least, max: item.most, step: 1, ariaLabel: `${item.title} 상한` });

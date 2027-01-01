@@ -1,4 +1,4 @@
-@font-face { font-family: Icons; src: url(icons.woff2?v=1.20.0) format("woff2"); font-display: block; }
+@font-face { font-family: Icons; src: url(icons.woff2?v=1.21.0) format("woff2"); font-display: block; }
 /* 모서리: --r1 바깥 카드와 큰 버튼, --r2 안쪽 칸과 작은 버튼, --r3 칸 안에서 고른 조각 */
 :root { --r1: .875rem; --r2: .625rem; --r3: .5rem; color-scheme: dark; --text: #F2F5F8; --sub: #CBC1D6; --accent: #FFB27A; --ok: #7BE0B8; --error: #FF9A8C; --manual: #A9CBFF; --dark: #2E1639; }
 * { box-sizing: border-box; margin: 0; }
@@ -256,7 +256,7 @@ ul { list-style: none; padding: 0; } li { overflow-wrap: anywhere; } .logs li { 
 @media (max-height: 719px) { #home:has(#aiPlans .ai) .recent { display: none !important; } }
 
 /* ==================== 모니터 (가로 화면에서 보기만 하는 화면) ==================== */
-#openMonitorButton { display: none; } #screenSettings .line > .grow { display: grid; } #awakeNote { white-space: pre-line; } #screenSettings #awakeChoice { flex: none; } #screenSettings .group button { flex: none; white-space: nowrap; padding: 0 .75rem; min-height: 2.125rem; font-size: .75rem; }
+#openMonitorButton { display: none; } :is(#screenSettings, #monthSettings) .line > .grow { display: grid; } #awakeNote { white-space: pre-line; } #screenSettings #awakeChoice, #monthChoice { flex: none; } :is(#screenSettings, #monthSettings) .group button { flex: none; white-space: nowrap; padding: 0 .75rem; min-height: 2.125rem; font-size: .75rem; }
 @media (min-width: 700px) and (min-height: 500px) and (orientation: landscape) { #openMonitorButton { display: flex; } }
 #dim { position: fixed; inset: 0; background: #000; opacity: .55; pointer-events: none; z-index: 5; }
 body[data-page="monitor"] { padding-left: 0 !important; } body[data-page="monitor"] #nav { display: none !important; }

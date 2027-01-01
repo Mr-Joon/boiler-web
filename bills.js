@@ -1,6 +1,6 @@
 // 요금 화면과 청구서 편집 화면. 예상 요금은 서버가 계산합니다. (금액은 원, 사용량은 LPG ㎥)
-import { $, ask, close, el, open, send } from "./core.js?v=1.20.0";
-import { dateOf, lengthText, toKorea } from "./logic.js?v=1.20.0";
+import { $, ask, close, el, open, send } from "./core.js?v=1.21.0";
+import { dateOf, lengthText, toKorea } from "./logic.js?v=1.21.0";
 
 const won = (n) => `${Math.round(n).toLocaleString("ko-KR")}원`;
 /** 예상값은 100원 단위로 보여 줍니다. */
@@ -67,7 +67,7 @@ function show() {
   $("costBoxes").replaceChildren(
     box("오늘", costs.today, lengthText(minutes.today) + (costs.todayUsage == null ? "" : ` · ${costs.todayUsage.toFixed(1)}㎥`)),
     box("이번 주", costs.week, `가동 ${lengthText(minutes.week)}`),
-    box("이번 달", costs.month, `말일까지 ${about(costs.monthEnd)}`),
+    box(`이번 달${costs.monthFrom && !costs.monthFrom.endsWith("-01") ? ` (${short(costs.monthFrom)}부터)` : ""}`, costs.month, `${costs.monthTo && !costs.monthFrom.endsWith("-01") ? short(costs.monthTo) : "말일"}까지 ${about(costs.monthEnd)}`),
     box("올해" + from(costs.yearFrom), costs.year, lastYear ? `${year - 1}년${from(lastYear.from)} ${about(lastYear.cost)}` : "청구서 + 그 뒤 예상"));
 
   const [now, before] = bills, change = before ? Math.round(now.unit - before.unit) : 0;
