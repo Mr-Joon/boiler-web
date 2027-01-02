@@ -1,13 +1,13 @@
 // 모니터 화면: 패드나 PC를 가로로 켜 두고 봅니다. AI 추천을 적용하는 것 말고는 명령을 보내지 않습니다.
-import { $, choose, close, current, el, icon, iconEl, open, send, temp } from "./core.js?v=1.22.2";
+import { $, choose, close, current, el, icon, iconEl, open, send, temp } from "./core.js?v=1.22.3";
 import {
-  AWAY, DAY_NAMES, MIN, OFF, ONDOL, ROOM, averageOf, clock, feelsLike, getAlert, getCard, getFails, getLines, getNows, getOperation, getRemaining, getRuns, getStages, getToday, getTotals, getTrack, getTrend,
+  AWAY, DAY_NAMES, MIN, OFF, ONDOL, ROOM, averageOf, clock, feelsLike, getAlert, getCard, getFails, getLines, getNows, getOperation, getPending, getRemaining, getRuns, getStages, getToday, getTotals, getTrack, getTrend,
   lengthText, stageName, startOfDay, stepMode, toKorea, waterChange, weatherLook, windName,
-} from "./logic.js?v=1.22.2";
-import { labelRuns } from "./temps.js?v=1.22.2";
-import { AI_NAME, confirmPlan, face, faceOf, plansOf } from "./ai.js?v=1.22.2";
-import { closeCat, openCat, setCat } from "./cat.js?v=1.22.2";
-import { awakeText, canAwake, isAwake } from "./awake.js?v=1.22.2";
+} from "./logic.js?v=1.22.3";
+import { labelRuns } from "./temps.js?v=1.22.3";
+import { AI_NAME, confirmPlan, face, faceOf, plansOf } from "./ai.js?v=1.22.3";
+import { closeCat, openCat, setCat } from "./cat.js?v=1.22.3";
+import { awakeText, canAwake, isAwake } from "./awake.js?v=1.22.3";
 
 const DAY = 1440 * MIN, HOUR = 60 * MIN;
 const MODES = { [OFF]: "꺼짐", [ROOM]: "실내난방", [ONDOL]: "온돌", [AWAY]: "외출", "0105": "목욕", "0107": "24시간 예약", "0108": "반복 예약", "0114": "온수전용" };
@@ -101,20 +101,23 @@ function drawStages(now) {
   const { now: x, next, after } = getStages(schedule, now), operation = getOperation(schedule, now, s, toKorea(data.stateAt)), alert = getAlert(schedule, now, s.online), card = getCard(schedule, now);
   const kind = !x && !next && operation.kind === "manual" ? "off" : operation.kind, auto = kind === "schedule" || kind === "quick";
   const left = x?.end ? lengthText(Math.max(1, Math.ceil((x.end - now) / MIN))) : "", until = left && `${left} 남음`;
+  const waiting = s.online && !alert?.failing && kind !== "resting" ? getPending(schedule, now, s, toKorea(data.stateAt)) : null; // 보일러가 바뀐 것을 확인하기 전
   const box = alert?.failing ? panel("bad", "alert", alert.title, "", alert.reason, next)
     : !s.online ? panel("bad", "alert", "조절기 끊김", "", "온도는 끊기기 전의 값입니다", next)
     : kind === "resting" ? panel("gray", MODE_ICONS[s.mode], MODES[s.mode], "", "예약을 건너뛰는 중")
+    : waiting ? panel("gray", "refresh", waiting.title, "", waiting.note, next)
     : kind === "manual" ? panel("gray", "hand", "직접 조작", "", `설정 ${modeText}${operation.note ? ` · ${operation.note.replace(/^오늘 /, "")}` : ""}`)
     : !x ? panel("gray", "stop", next ? "대기 중" : card.title, next ? `${lengthText(Math.ceil((next.start - now) / MIN))} 남음` : "", `설정 ${modeText}`, next)
     : x.run ? panel("run", "fire", "가동 중", until, isCold(points(), x, now) ? "아직 난방수가 데워지지 않음" : `설정 ${modeText} · ${clock(x.start)}~${x.end === null ? "계속" : clock(x.end)}`, next)
     : panel("stop", "stop", "멈춤", until, `설정 ${modeText} · ${clock(x.start)}~${clock(x.end)}`, next);
 
   // 애옹이 팝업에는 상태 하나, 남은 시간, 다음 가동만 보냅니다. 다음 가동이 5분 안이면 "곧 가동"입니다.
-  const wait = next ? Math.max(1, Math.ceil((next.start - now) / MIN)) : null, soon = wait !== null && wait <= 5 && !x?.run, ratio = x?.end ? (now - x.start) / (x.end - x.start) : null;
+  const wait = next ? Math.max(1, Math.ceil((next.start - now) / MIN)) : null, soon = wait !== null && wait <= 5 && !x?.run && !waiting, ratio = x?.end ? (now - x.start) / (x.end - x.start) : null;
   const upcoming = next ? `다음 ${clock(next.start)} ${settingOf(next)}` : "";
   if (alert?.failing) tellCat("bad", "전송 실패", alert.title.match(/\d.*째/)?.[0] ?? "다시 시도 중", "1분마다 다시 보내는 중");
   else if (!s.online) tellCat("bad", "조절기 끊김", "연결 안 됨", "온도는 끊기기 전의 값");
   else if (kind === "resting") tellCat(s.mode === AWAY ? "away" : "stop", MODES[s.mode], "예약 쉼", "난방으로 바꾸면 다시 예약대로");
+  else if (waiting) tellCat(waiting.kind === "start" ? "soon" : "stop", waiting.title, "응답 대기", waiting.note, { sign: "대기" });
   else if (kind === "manual") tellCat("hand", "직접 조작", modeText, operation.note.replace(/^오늘 /, "") || "예약과 다르게 설정됨");
   else if (x?.run) tellCat("run", "가동 중", until || "계속 가동", `${modeText}${x.end === null ? "" : ` · ${clock(x.end)}까지`}`, { ratio });
   else if (soon) tellCat("soon", "곧 가동", `${wait}분 뒤`, `${clock(next.start)} ${settingOf(next)}`, { ratio, sign: `${wait}분` });
@@ -132,14 +135,14 @@ function drawStages(now) {
   const strip = el("div", { className: "strip" }), section = el("section", { className: `card track${auto ? "" : " idle"}` }, head, strip);
   $("mStages").replaceChildren(box, section);
   const known = x && auto && s.online && !alert?.failing; // 예약대로 움직일 때만 "지금" 옆에 내용을 적습니다.
-  drawStrip(strip, getTrack(schedule, now), now, known ? ["지금", stageName(x), left && `${left} 남음`].filter(Boolean).join(" · ") : "지금");
+  drawStrip(strip, getTrack(schedule, now), now, waiting ? `지금 · ${waiting.title}` : known ? ["지금", stageName(x), left && `${left} 남음`].filter(Boolean).join(" · ") : "지금", waiting?.kind === "start");
 }
 
 $("mStages").onclick = (e) => { if (e.target.closest(".nowbox")) openCat(); };
 $("mStages").onkeydown = (e) => { if (["Enter", " "].includes(e.key) && e.target.matches('.nowbox[role="button"]')) { e.preventDefault(); openCat(); } };
 
 /** 가동과 멈춤을 시간 비율대로 놓고 지금 위치를 표시합니다. 좁아서 온도가 들어가지 않는 칸은 시각 옆에 적습니다. */
-function drawStrip(strip, track, now, pinText) {
+function drawStrip(strip, track, now, pinText, waiting) {
   if (!track) return strip.append(el("p", { textContent: "앞으로 예정된 가동이 없습니다" }));
   const lines = (className, ...texts) => el("span", { className }, ...texts.filter(Boolean).map((text) => el("em", { textContent: text })));
   const { from, to, items, prior } = track, W = strip.clientWidth, font = parseFloat(getComputedStyle(strip).fontSize), x = (t) => (Math.min(to, Math.max(from, t)) - from) / (to - from) * W;
@@ -150,7 +153,7 @@ function drawStrip(strip, track, now, pinText) {
   const write = (a, w, node, text) => { if (Math.abs(here - a - w / 2) < text.length * font * .35 + font * .4 && here > a && here < a + w) short = true; bar.append(put(node, a, w)); };
   items.forEach((r, i) => {
     const a = x(r.start), w = Math.max(3, x(r.end) - a - 1), text = `${r.step.temp}℃`, wide = w > font * 2.6, last = items[i - 1] ?? prior, before = items[i - 1]?.end ?? from, kind = r.step.mode;
-    bar.append(put(el("b", { className: `${kind} ${r.end <= now ? "past" : r.start <= now ? "on" : ""}${r.name === AI_NAME ? " byai" : ""}` }), a, w));
+    bar.append(put(el("b", { className: `${kind} ${r.end <= now ? "past" : r.start <= now && !waiting ? "on" : ""}${r.name === AI_NAME ? " byai" : ""}` }), a, w));
     // 추천으로 넣은 가동 위에 작은 얼굴을 붙입니다. "지금" 글자와 겹치면 뺍니다.
     if (r.name === AI_NAME && Math.abs(a + w / 2 - Math.min(W - pinHalf, Math.max(pinHalf, here))) > pinHalf + font * .9) strip.append(put(face("on", true), a + w / 2));
     if (wide) write(a, w, lines(`${kind} ${r.end <= now ? "past" : "dark"}`, stepMode(r.step), text), text);

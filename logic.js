@@ -159,7 +159,7 @@ function lastSent(s) {
   for (const log of s.logs) {
     const m = log.message.match(/(온돌|실내난방) (\d+)℃ 시작|난방 멈춤 \(실내 (\d+)℃\)/);
     if (!m) continue;
-    return m[3] ? { at: toKorea(log.at), mode: ROOM, temp: +m[3] } : { at: toKorea(log.at), mode: m[1] === "온돌" ? ONDOL : ROOM, temp: +m[2] };
+    return m[3] ? { at: toKorea(log.at), mode: ROOM, temp: +m[3], stop: true } : { at: toKorea(log.at), mode: m[1] === "온돌" ? ONDOL : ROOM, temp: +m[2] };
   }
   return null;
 }
@@ -178,6 +178,29 @@ export function getOperation(s, now, state, readAt) {
     if (following) at = last && now < last.end && !isJoined(last, following) ? last.end : following.start;
   }
   return { kind: "manual", note: at === null ? "" : `${dayText(at, now)} ${clock(at)}까지 유지 후 ${q ? "즉시 시작" : "예약"}대로` };
+}
+
+// ---------- 응답 기다리기 ----------
+/**
+ * 예약 시각이 됐지만 보일러가 아직 바뀌지 않았으면 { kind: "start" | "stop", title, note }, 확인됐거나 해당 없으면 null입니다.
+ * 확인: 서버가 명령의 반영을 확인하고 남긴 기록이 있거나, 그 시각 뒤에 읽은(readAt) 보일러의 설정이 예약과 같을 때
+ */
+export function getPending(s, now, state, readAt) {
+  if (!state || state.mode === OFF || state.mode === AWAY) return null;
+  const sent = lastSent(s), skipped = s.logs.find((l) => l.message.includes("건너뛰었습니다")), sentAt = Math.max(sent?.at ?? 0, skipped ? toKorea(skipped.at) : 0);
+  let kind, from, want;
+  if (!quickOf(s, now) && !isActive(s)) { // 즉시 정지를 눌렀는데 아직 멈추지 않았을 때
+    const off = s.logs.find((l) => l.message.startsWith("즉시 정지"));
+    if (!off) return null;
+    [kind, from, want] = ["stop", toKorea(off.at), [ROOM, 10]];
+  } else {
+    const x = getStages(s, now).now;
+    if (!x || (!x.run && (!sent || sent.stop))) return null; // 켠 적이 없으면 끌 것도 없습니다.
+    [kind, from, want] = x.run ? ["start", x.start, [x.step.mode === "ondol" ? ONDOL : ROOM, x.step.temp]] : ["stop", x.start, [ROOM, x.step.stopTemp ?? s.stopTemp]];
+  }
+  if (sentAt >= from || (readAt >= from && state.mode === want[0] && (want[0] === ONDOL ? state.ondol : state.room) === want[1])) return null;
+  const last = s.logs.find((l) => isFail(l) || l.message.startsWith("10초 뒤 다시")), failed = last && toKorea(last.at) >= from;
+  return { kind, title: kind === "stop" ? "끄는 중" : state.mode === ONDOL ? "바꾸는 중" : "켜는 중", note: failed ? "전송 실패 · 다시 보내는 중" : "보일러 응답을 기다리는 중" };
 }
 
 // ---------- 연속 전송 실패 ----------

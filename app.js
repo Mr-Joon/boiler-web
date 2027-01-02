@@ -1,15 +1,15 @@
 // 로그인과 첫 화면
-import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.22.2";
-import { AWAY, OFF, ONDOL, ROOM, clock, getAlert, getCard, getHeat, getLastRun, getNows, getOperation, getRemaining, getTotals, isReadDue, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.22.2";
-import { logRow, openData, openLog } from "./records.js?v=1.22.2";
-import { hasChart, showTemps } from "./temps.js?v=1.22.2";
-import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.22.2";
-import { ITEMS, openSettings, setLimits, whenSettingsClosed } from "./settings.js?v=1.22.2";
-import { openBills } from "./bills.js?v=1.22.2";
-import { adopt, planCard, plansOf } from "./ai.js?v=1.22.2";
-import { addPoint, openMonitor, showMonitor, whenMonitorClosed, whenPlanActs } from "./monitor.js?v=1.22.2";
-import "./awake.js?v=1.22.2";
-import { checkUpdate } from "./update.js?v=1.22.2";
+import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.22.3";
+import { AWAY, OFF, ONDOL, ROOM, clock, getAlert, getCard, getHeat, getLastRun, getNows, getOperation, getPending, getRemaining, getTotals, isReadDue, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.22.3";
+import { logRow, openData, openLog } from "./records.js?v=1.22.3";
+import { hasChart, showTemps } from "./temps.js?v=1.22.3";
+import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.22.3";
+import { ITEMS, openSettings, setLimits, whenSettingsClosed } from "./settings.js?v=1.22.3";
+import { openBills } from "./bills.js?v=1.22.3";
+import { adopt, planCard, plansOf } from "./ai.js?v=1.22.3";
+import { addPoint, openMonitor, showMonitor, whenMonitorClosed, whenPlanActs } from "./monitor.js?v=1.22.3";
+import "./awake.js?v=1.22.3";
+import { checkUpdate } from "./update.js?v=1.22.3";
 
 
 const MODE_NAMES = { [OFF]: "꺼짐", [ROOM]: "실내난방", [ONDOL]: "온돌", [AWAY]: "외출", "0105": "목욕", "0107": "24시간 예약", "0108": "반복 예약", "0114": "온수전용" };
@@ -41,6 +41,7 @@ async function run(work) {
 
 let problem = "";     // 마지막 조회가 실패한 이유 (모니터 화면)
 let sent = 0, reads = 0, fails = 0; // 보낸 명령 수, 조회 번호, 이어서 실패한 횟수
+let asked = 0;       // 마지막으로 조회를 시작한 시각
 let reading = false; // 처음이거나 조회를 직접 눌러 기다리는 중
 
 /**
@@ -50,6 +51,7 @@ let reading = false; // 처음이거나 조회를 직접 눌러 기다리는 중
  */
 async function refresh({ byUser = false, keepMessage = false, light = null } = {}) {
   if (busy) return;
+  asked = Date.now();
   const before = sent, mine = ++reads, isOld = () => before !== sent || mine !== reads || pending || isAsking();
   const monitor = current() === "monitor", again = light !== null; // 이어서 한 번 더 읽는 중이면 또 이어 가지 않습니다.
   light = monitor && !byUser && (light ?? (!problem && !!data?.state && (data.schedule?.reportPhase != null || !isReadDue(data, Date.now())))); // 예약 서버가 이미 읽었을 수 있으면 그것부터 봅니다.
@@ -104,8 +106,11 @@ async function command(body, before) {
     if (result.schedule) result.schedule = adopt(result.schedule);
     data = { ...data, ...result, stateAt: result.stateAt ?? result.readAt };
     setLimits(result.limits);
-    done = result.text ? `${result.text} 확인됨` : body.action === "start" ? "시작했습니다" : "모두 정지했습니다";
-    say(`${done} · 조절기 화면도 확인해 주세요`, "ok");
+    done = result.text ? `${result.text} 확인됨` : body.action === "start" ? "시작 확인됨" : "정지 확인됨";
+    // 즉시 시작과 정지는 접수만 되고 보일러의 응답이 늦을 수 있습니다.
+    const waiting = !result.text && data.schedule && data.state ? getPending(data.schedule, toKorea(Date.now()), data.state, toKorea(data.stateAt)) : null;
+    if (waiting) say(`${waiting.title} · ${waiting.note}`);
+    else say(`${done} · 조절기 화면도 확인해 주세요`, "ok");
   });
   if (getToken()) await refresh({ keepMessage: true }); // 실패했어도 실제 상태를 다시 읽습니다.
 }
@@ -426,7 +431,8 @@ function showSchedule() {
   }
   const card = getCard(s, now), { kind, note } = getOperation(s, now, data.state, toKorea(data.stateAt));
   const on = card.badge !== "", running = card.badge === "가동 중";
-  const out = on && (kind === "manual" || kind === "resting"); // 예약의 진행 대신 언제 예약으로 돌아가는지 보여 줍니다.
+  const waiting = data.state.online && kind !== "resting" ? getPending(s, now, data.state, toKorea(data.stateAt)) : null; // 보일러가 바뀐 것을 확인하기 전
+  const out = on && !waiting && (kind === "manual" || kind === "resting"); // 예약의 진행 대신 언제 예약으로 돌아가는지 보여 줍니다.
 
   $("operation").className = `badge ${kind}`;
   $("operation").firstElementChild.textContent = icon(OPERATIONS[kind][0]);
@@ -436,17 +442,17 @@ function showSchedule() {
   const alert = getAlert(s, now, data.state.online), failing = !!alert?.failing;
   $("alert").hidden = !failing;
   if (failing) [$("alertTitle").textContent, $("alertReason").textContent] = [alert.title, alert.reason];
-  $("scheduleBadge").hidden = !on && !failing;
-  const isRun = running && !out && !failing, fire = $("scheduleBadge").querySelector(".flame"); // 가동 중에는 불꽃. 다시 그려도 움직임이 끊기지 않게 그대로 둡니다.
+  $("scheduleBadge").hidden = !on && !failing && !waiting;
+  const isRun = running && !out && !failing && !waiting, fire = $("scheduleBadge").querySelector(".flame"); // 가동 중에는 불꽃. 다시 그려도 움직임이 끊기지 않게 그대로 둡니다.
   if (isRun !== !!fire) fire ? fire.remove() : $("scheduleBadge").prepend($("flame").content.firstElementChild.cloneNode(true));
-  $("scheduleBadge").lastElementChild.textContent = failing ? "연속 전송 실패" : !out ? card.badge : kind === "manual" ? "직접 조작" : "쉬는 중";
+  $("scheduleBadge").lastElementChild.textContent = failing ? "연속 전송 실패" : waiting ? waiting.title : !out ? card.badge : kind === "manual" ? "직접 조작" : "쉬는 중";
   $("scheduleBadge").className = "badge" + (failing ? " failing" : isRun ? " running" : "");
-  $("note").hidden = !out || !note || failing;
-  $("note").textContent = note;
-  $("note").className = `note ${kind}`;
+  $("note").hidden = failing || !(waiting || (out && note));
+  $("note").textContent = waiting?.note ?? note;
+  $("note").className = `note ${waiting ? "" : kind}`;
 
   const bar = $("progress").children;
-  $("progress").hidden = failing || !on || out || card.from === null || card.to === null;
+  $("progress").hidden = failing || waiting || !on || out || card.from === null || card.to === null;
   if (!$("progress").hidden) {
     bar[0].textContent = clock(card.from);
     bar[1].value = Math.min(1, Math.max(0, (now - card.from) / (card.to - card.from)));
@@ -478,6 +484,15 @@ const autoRefresh = () => {
 /** 화면이 보일 때 1분마다 조회합니다. 예약 서버가 매분 0초에 읽은 값을 바로 받도록 20초에 맞춥니다. */
 const nextRefresh = () => setTimeout(() => { nextRefresh(); autoRefresh(); }, 60_000 - (Date.now() + 40_000) % 60_000);
 nextRefresh();
+/** 보일러의 응답을 기다리는 동안에는 8초마다 확인합니다. 이어서 실패하는 중이면 1분마다 하는 조회로 충분합니다. */
+let waited = false;
+setInterval(() => {
+  if (document.hidden || busy || !data?.schedule || !data.state || !["home", "monitor"].includes(current())) return;
+  const now = toKorea(Date.now()), waiting = data.state.online && !getAlert(data.schedule, now, true)?.failing && !!getPending(data.schedule, now, data.state, toKorea(data.stateAt));
+  if (waiting !== waited) show();
+  waited = waiting;
+  if (waiting && Date.now() - asked >= 8000 && !pending && !isAsking()) refresh({ keepMessage: true });
+}, 2000);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { if (!busy) cancel(); } // 확인하지 않고 벗어나면 변경을 취소합니다.
   else if (data && Date.now() - data.readAt > 20_000) autoRefresh();
