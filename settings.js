@@ -1,7 +1,8 @@
 // 설정 화면: 우리 집 온도 상한. 조절기가 받는 범위 안에서 정하며, 저장하면 앱과 웹에 함께 적용됩니다.
-import { $, ask, choose, el, iconEl, open, send, temp, toggle } from "./core.js?v=1.22.3";
-import { monthText, toKorea } from "./logic.js?v=1.22.3";
-import { awakeText, getAwake, getDim, lostText, setAwake, setDim } from "./awake.js?v=1.22.3";
+import { $, ask, choose, el, iconEl, open, send, temp, toggle } from "./core.js?v=1.23.0";
+import { monthText, toKorea } from "./logic.js?v=1.23.0";
+import { awakeText, getAwake, getDim, lostText, setAwake, setDim } from "./awake.js?v=1.23.0";
+import { canNear, getNear, getSense, nearText, setNear, setSense } from "./near.js?v=1.23.0";
 
 /**
  * 온도를 정할 수 있는 항목. 서버도 같은 범위로 다시 검사합니다.
@@ -45,7 +46,19 @@ function showScreen() {
   $("awakeChoice").replaceChildren(choose([["off", "끔"], ["monitor", "모니터만"], ["all", "항상"]], getAwake(), (v) => { setAwake(v); showScreen(); }));
   $("awakeNote").textContent = [awakeText(), lostText()].filter(Boolean).join("\n");
   $("dimToggle").replaceChildren(toggle(getDim(), "모니터 밤에 어둡게", setDim));
+  const near = toggle(getNear(), "다가오면 애옹이", (on) => { setNear(on); showNear(); });
+  near.disabled = !canNear;
+  $("nearToggle").replaceChildren(near);
+  showNear();
 }
+/** 카메라가 지금 잘 보고 있는지 바로 확인할 수 있게, 설정 화면에서도 카메라를 켭니다. */
+function showNear() {
+  $("senseLine").hidden = canNear && !getNear();
+  $("senseChoice").hidden = !canNear;
+  $("senseChoice").replaceChildren(choose([["low", "낮음"], ["mid", "보통"], ["high", "높음"]], getSense(), (v) => { setSense(v); showNear(); }));
+  $("senseNote").textContent = nearText();
+}
+addEventListener("nearchange", () => { $("senseNote").textContent = nearText(); });
 addEventListener("awakechange", () => { $("awakeNote").textContent = [awakeText(), lostText()].filter(Boolean).join("\n"); });
 /** 이번 달 요금을 1일부터 셀지, 청구서의 사용 기간으로 셀지. 고르면 바로 저장합니다. */
 let month = null;

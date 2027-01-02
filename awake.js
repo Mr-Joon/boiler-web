@@ -1,6 +1,6 @@
 // 화면 안 꺼짐과 밤에 어둡게. 기기마다 따로 저장합니다.
-import { $, current } from "./core.js?v=1.22.3";
-import { clock, shortTime, toKorea } from "./logic.js?v=1.22.3";
+import { $, current } from "./core.js?v=1.23.0";
+import { clock, shortTime, toKorea } from "./logic.js?v=1.23.0";
 
 const AWAKE = "boiler-awake", DIM = "boiler-dim", LOST = "boiler-awake-lost";
 const memory = {}; // 저장할 수 없는 브라우저에서는 이번 화면에서만 유지
@@ -78,11 +78,13 @@ addEventListener("pointerdown", () => { if (wanted() && !isAwake()) update(); })
 
 // ---------- 밤에 어둡게 ----------
 let brightUntil = 0;
+/** 밤에 어둡게 하는 시간인지 */
+export const isDimTime = () => { const hour = (new Date().getUTCHours() + 9) % 24; return getDim() && (hour >= 22 || hour < 6); };
+export const brighten = () => { brightUntil = Date.now() + 60_000; showDim(); };
 function showDim() {
-  const hour = (new Date().getUTCHours() + 9) % 24, night = hour >= 22 || hour < 6;
-  $("dim").hidden = !(night && getDim() && current() === "monitor" && Date.now() >= brightUntil);
+  $("dim").hidden = !(isDimTime() && current() === "monitor" && Date.now() >= brightUntil);
 }
-addEventListener("pointerdown", () => { brightUntil = Date.now() + 60_000; showDim(); });
+addEventListener("pointerdown", brighten);
 setInterval(() => {
   showDim();
   if (wanted() && !isAwake()) update();

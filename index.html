@@ -15,8 +15,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css?v=1.22.3">
-<script type="module" src="app.js?v=1.22.3"></script>
+<link rel="stylesheet" href="style.css?v=1.23.0">
+<script type="module" src="app.js?v=1.23.0"></script>
 </head>
 <body>
 <noscript>자바스크립트를 켜 주세요.</noscript>
@@ -222,6 +222,8 @@
     <section class="card block" id="screenSettings"><b>화면 · 이 기기에만 적용</b>
       <div class="line"><span class="grow"><b>화면 안 꺼짐</b><small id="awakeNote"></small></span><div id="awakeChoice"></div></div>
       <div class="line"><span class="grow"><b>모니터 밤에 어둡게</b><small>22:00~06:00 · 누르면 1분 동안 밝아짐</small></span><span id="dimToggle"></span></div>
+      <div class="line"><span class="grow"><b>다가오면 애옹이</b><small>모니터 화면 · 앞 카메라로 움직임만 보고, 영상은 저장하거나 보내지 않음</small></span><span id="nearToggle"></span></div>
+      <div class="line" id="senseLine"><span class="grow"><b>민감도</b><small id="senseNote"></small></span><div id="senseChoice"></div></div>
     </section>
     <button id="logout" class="button"><i data-icon="logout"></i>로그아웃</button>
   </div>

@@ -1,5 +1,5 @@
 // 모니터의 작동 상태를 누르면 뜨는 애옹이 팝업. 보기만 하며 보일러에는 명령을 보내지 않습니다.
-import { $, el } from "./core.js?v=1.22.3";
+import { $, el } from "./core.js?v=1.23.0";
 
 // ==================== 그림 (360×300) ====================
 const K="#3A2A33",W="#FFFFFF",S="#ECE6F1",P="#FFB3BF",R="#F0524A",B="#3FA2F2",Y="#FFBE2E";
@@ -65,9 +65,42 @@ const REACT={
  party:()=>line+Array.from({length:26},(_,i)=>`<g transform="translate(${14+i*13.3} ${(i*53)%90})"><rect class="conf" data-delay="${-(i*.137%1.4).toFixed(2)}" width="${i%3?9:12}" height="${i%2?13:8}" rx="2" fill="${["#FFD54F","#FF6B8A","#7BE0B8","#8FCBFF","#C9B8FF"][i%5]}"/></g>`).join("")+`<g transform="translate(40 50) scale(.83)">`+g("rjump",stand("star","grin",{arms:up,x:168,hat:p("M-30-66L2-128L32-66Q0-78-30-66Z","#C9B8FF")+`<circle cx="2" cy="-128" r="10" fill="#FFD54F" ${ln(5)}/><path d="M-18-88q20 6 36-4M-9-106q11 4 20-2" fill="none" stroke="#FF6B8A" stroke-width="6" stroke-linecap="round"/>`}))+"</g>"+say("애옹 파티!",82,44,32,"#FFD54F",-6)
 };
 
+// 다가오면 하는 인사. 이름 뒤의 조건이 맞을 때만 나옵니다.
+const wave=g("arm",p("M-46 70Q-96 44-92 8Q-76-6-68 14Q-64 42-42 56",W));
+const scarf=p("M-50 58Q0 92 50 58Q56 76 44 84Q0 106-44 84Q-56 76-50 58Z",R)+p("M26 86L48 88L54 126L30 128Z",R)+`<path d="M31 112l21-2M29 100l21-2" stroke="${W}" stroke-width="4"/>`;
+const snow=(x,y,z,d)=>`<g transform="translate(${x} ${y}) scale(${z})"><g class="snow" data-delay="${d}"><path d="M0-14V14M-12-7L12 7M-12 7L12-7" stroke="#CFE9FF" stroke-width="5" stroke-linecap="round"/></g></g>`;
+const GREET={
+ wave:()=>line+g("rjump",stand("star","grin",{arms:wave,x:172}))+heart(312,150,.9)+spark(40,150,.8)+say("어서 와~!",180,42,42,"#FFD54F",-4),
+ peek:()=>`<defs><clipPath id="catBox"><path d="M0-60H360V206H0Z"/></clipPath></defs><g clip-path="url(#catBox)">${g("peek",`<g transform="translate(180 150) scale(1.1)">${head("star","grin",{blush:2})}</g>`)}</g>`+p("M34 206H326V282H34Z","#C88A4B",7)+p("M34 232H326","none",4)+p("M104 216q0-30 24-30t24 30q-24 10-48 0ZM208 216q0-30 24-30t24 30q-24 10-48 0Z",W)+say("까꿍!",180,40,46,"#FF8FB0",-4),
+ five:()=>line+stand("star","grin",{x:130})+g("five",p("M178 226Q200 150 232 132","none",34)+`<path d="M178 226Q200 150 232 132" fill="none" stroke="${W}" stroke-width="23" stroke-linecap="round"/><g transform="translate(252 104)">${oval(0,0,42,44,W)}<g fill="${P}"><ellipse cx="0" cy="12" rx="16" ry="13"/><circle cx="-22" cy="-8" r="8"/><circle cx="-7" cy="-21" r="8"/><circle cx="10" cy="-21" r="8"/><circle cx="24" cy="-7" r="8"/></g></g>`)+spark(318,70,1)+spark(322,150,.8)+say("하이파이브!",170,36,34,"#7BE0B8",-3),
+ come:()=>line+g("come",g("walk",stand("bliss","grin",{blush:2,arms:up})))+`<path d="M30 250h34M18 226h34M30 202h24" stroke="#CBC1D6" stroke-width="7" stroke-linecap="round"/>`+say("우다다다!",190,36,38,"#FF9A5C",-4),
+ miss:()=>line+g("rsway",stand("heart","w",{blush:2}))+heart(56,200,1,"#FF6B8A",0)+heart(306,190,1.2,"#FF8FB0",.25)+heart(80,120,.75,"#FFB3C6",.5)+heart(290,104,.8,"#FF6B8A",.4)+say("보고 싶었어~",180,36,34,"#FF8FB0",3),
+ gift:()=>line+g("rsway",stand("open","w",{x:150,blush:2,arms:p("M46 74Q84 76 108 92Q104 112 84 106Q60 98 38 98",W)}))+g("rjump",fish(284,216,.95))+spark(330,160,.8)+say("선물이야!",180,36,38,"#8FD3FF",3),
+ morning:()=>`<g transform="translate(300 84)"><g class="sun">${Array.from({length:8},(_,i)=>`<path d="M0-40V-52" transform="rotate(${i*45})" stroke="${Y}" stroke-width="7" stroke-linecap="round"/>`).join("")}${oval(0,0,28,28,"#FFD54F",5)}</g></g>`+line+g("breath",stand("bliss","grin",{x:160,arms:up}))+say("좋은 아침!",150,36,38,"#FFD54F",-3),
+ cold:()=>line+g("rsway",stand("open","w",{blush:2,extra:scarf+tag(-8,80)}))+snow(50,90,1,0)+snow(316,110,1.1,-.6)+snow(74,190,.8,-1.1)+snow(298,220,.9,-1.6)+say("밖에 추웠지?",180,36,34,"#A9CBFF",-3)
+};
+const WHEN={
+ morning:()=>{const hour=(new Date().getUTCHours()+9)%24;return hour>=6&&hour<10},
+ cold:()=>(info?.outside??99)<=0
+};
+
 // ==================== 팝업 ====================
 const box = $("cat"), stage = $("catStage"), PARTY = 10; // 열 번째마다 파티
-let info = null, shown = "", count = 0, last = "", bag = [], timer = 0;
+let info = null, shown = "", count = 0, timer = 0, greeted = false; // greeted: 다가와서 저절로 열린 경우
+/** 모두 한 번씩 나온 뒤에 다시 섞고, 이어서 같은 것이 나오지 않게 고릅니다. */
+function picker(list) {
+  let bag = [], last = "";
+  return () => {
+    bag = bag.filter((k) => list().includes(k));
+    if (!bag.length) {
+      bag = list().map((k) => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(([, k]) => k);
+      if (bag[0] === last) bag.push(bag.shift());
+    }
+    return last = bag.shift();
+  };
+}
+const nextReact = picker(() => Object.keys(REACT).filter((k) => k !== "party"));
+const nextGreet = picker(() => Object.keys(GREET).filter((k) => WHEN[k]?.() ?? true));
 
 function put(svg) {
   stage.innerHTML = `<svg class="cat" viewBox="0 0 360 300" aria-hidden="true">${svg}</svg>`; // 위의 그림만 넣습니다. 서버에서 받은 글자는 넣지 않습니다.
@@ -98,7 +131,7 @@ function show() {
   pose();
 }
 
-/** 모니터가 새로 그려질 때마다 내용을 받습니다. { pose, title, big, ratio, note, water, room, sign } */
+/** 모니터가 새로 그려질 때마다 내용을 받습니다. { pose, title, big, ratio, note, water, room, sign, outside } */
 export function setCat(next) {
   info = next;
   show();
@@ -109,27 +142,34 @@ export function openCat() {
   box.showModal();
   show();
 }
+/** 누가 다가왔을 때: 4초 동안 인사하고 지금 상태로 바뀝니다. */
+export function greetCat() {
+  if (!info || document.querySelector("dialog[open]")) return;
+  openCat();
+  greeted = true;
+  $("catClose").blur(); // 누르지 않았는데 × 에 테두리가 보이지 않게
+  react(GREET[nextGreet()](), 4000);
+}
 export const closeCat = () => { if (box.open) box.close(); };
+/** 떠났을 때: 저절로 열린 것만 닫습니다. */
+export const byeCat = () => { if (greeted) closeCat(); };
+/** 잠깐 다른 모습을 보여 주고 지금 상태로 돌아갑니다. */
+function react(svg, time) {
+  put(svg);
+  clearTimeout(timer);
+  timer = setTimeout(() => { rest(); if (box.open) pose(); }, time);
+}
 function rest() {
   clearTimeout(timer);
   [timer, shown, count] = [0, "", 0];
 }
-box.addEventListener("close", () => { rest(); stage.replaceChildren(); });
+box.addEventListener("close", () => { rest(); greeted = false; stage.replaceChildren(); });
 box.onclick = (e) => { if (e.target === box) box.close(); }; // 바깥쪽
 $("catClose").onclick = () => box.close();
 
 // 누를 때마다 다른 반응. 여섯 가지가 모두 나온 뒤에 다시 섞습니다.
 stage.onclick = () => {
-  let next = "party";
-  if (++count % PARTY) {
-    if (!bag.length) {
-      bag = Object.keys(REACT).filter((k) => k !== "party").map((k) => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(([, k]) => k);
-      if (bag[0] === last) bag.push(bag.shift());
-    }
-    next = last = bag.shift();
-  }
-  put(REACT[next]());
+  const next = ++count % PARTY ? nextReact() : "party";
+  react(REACT[next](), next === "party" ? 3600 : 1900);
   if (count > 1) stage.append(el("span", { className: "count", textContent: `${count}번` }));
-  clearTimeout(timer);
-  timer = setTimeout(() => { rest(); if (box.open) pose(); }, next === "party" ? 3600 : 1900);
 };

@@ -1,13 +1,13 @@
 // 모니터 화면: 패드나 PC를 가로로 켜 두고 봅니다. AI 추천을 적용하는 것 말고는 명령을 보내지 않습니다.
-import { $, choose, close, current, el, icon, iconEl, open, send, temp } from "./core.js?v=1.22.3";
+import { $, choose, close, current, el, icon, iconEl, open, send, temp } from "./core.js?v=1.23.0";
 import {
   AWAY, DAY_NAMES, MIN, OFF, ONDOL, ROOM, averageOf, clock, feelsLike, getAlert, getCard, getFails, getLines, getNows, getOperation, getPending, getRemaining, getRuns, getStages, getToday, getTotals, getTrack, getTrend,
   lengthText, stageName, startOfDay, stepMode, toKorea, waterChange, weatherLook, windName,
-} from "./logic.js?v=1.22.3";
-import { labelRuns } from "./temps.js?v=1.22.3";
-import { AI_NAME, confirmPlan, face, faceOf, plansOf } from "./ai.js?v=1.22.3";
-import { closeCat, openCat, setCat } from "./cat.js?v=1.22.3";
-import { awakeText, canAwake, isAwake } from "./awake.js?v=1.22.3";
+} from "./logic.js?v=1.23.0";
+import { labelRuns } from "./temps.js?v=1.23.0";
+import { AI_NAME, confirmPlan, face, faceOf, plansOf } from "./ai.js?v=1.23.0";
+import { byeCat, closeCat, greetCat, openCat, setCat } from "./cat.js?v=1.23.0";
+import { awakeText, brighten, canAwake, isAwake, isDimTime } from "./awake.js?v=1.23.0";
 
 const DAY = 1440 * MIN, HOUR = 60 * MIN;
 const MODES = { [OFF]: "꺼짐", [ROOM]: "실내난방", [ONDOL]: "온돌", [AWAY]: "외출", "0105": "목욕", "0107": "24시간 예약", "0108": "반복 예약", "0114": "온수전용" };
@@ -94,7 +94,7 @@ function drawStages(now) {
     el("div", { className: "what" }, kind === "run" ? null : iconEl(iconName), el("b", { textContent: title }), left ? el("b", { className: "left", textContent: left }) : null), note ? el("small", { textContent: note }) : null,
     coming ? el("div", { className: "next" }, el("span", { textContent: `다음 ${clock(coming.start)}` }), el("b", { textContent: settingOf(coming) }), el("span", { textContent: coming.end === null ? "계속" : lengthText(Math.round((coming.end - coming.start) / MIN)) })) : null);
   const nows = getNows(s, data.lastWater, data.lastWaterAt, data.readAt, data.stateAt);
-  const tellCat = (pose, title, big, note, more) => setCat({ pose, title, big, note: problem ? "조회 실패 · 다시 시도 중" : note, water: nows.heating.text, room: nows.room.text, ...more });
+  const tellCat = (pose, title, big, note, more) => setCat({ pose, title, big, note: problem ? "조회 실패 · 다시 시도 중" : note, water: nows.heating.text, room: nows.room.text, outside: data.weather?.temp, ...more });
   if (!schedule) tellCat("bad", "예약 확인 불가", "연결 안 됨", "예약 서버에 다시 연결하는 중");
   if (!schedule) return $("mStages").replaceChildren(panel("bad", "alert", "예약 확인 불가", "", "예약 서버에 다시 연결하는 중"), el("section", { className: "card track" }, el("div", { className: "line" }, mode)));
 
@@ -138,6 +138,9 @@ function drawStages(now) {
   drawStrip(strip, getTrack(schedule, now), now, waiting ? `지금 · ${waiting.title}` : known ? ["지금", stageName(x), left && `${left} 남음`].filter(Boolean).join(" · ") : "지금", waiting?.kind === "start");
 }
 
+// 카메라 앞에 누가 오면 애옹이가 인사합니다. 밤에 어둡게 하는 동안에는 화면만 밝힙니다.
+addEventListener("near", () => { if (isDimTime()) brighten(); else greetCat(); });
+addEventListener("away", byeCat);
 $("mStages").onclick = (e) => { if (e.target.closest(".nowbox")) openCat(); };
 $("mStages").onkeydown = (e) => { if (["Enter", " "].includes(e.key) && e.target.matches('.nowbox[role="button"]')) { e.preventDefault(); openCat(); } };
 
