@@ -1,15 +1,15 @@
 // 로그인과 첫 화면
-import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.22.1";
-import { AWAY, OFF, ONDOL, ROOM, clock, getAlert, getCard, getHeat, getLastRun, getNows, getOperation, getRemaining, getTotals, isReadDue, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.22.1";
-import { logRow, openData, openLog } from "./records.js?v=1.22.1";
-import { hasChart, showTemps } from "./temps.js?v=1.22.1";
-import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.22.1";
-import { ITEMS, openSettings, setLimits, whenSettingsClosed } from "./settings.js?v=1.22.1";
-import { openBills } from "./bills.js?v=1.22.1";
-import { adopt, planCard, plansOf } from "./ai.js?v=1.22.1";
-import { addPoint, openMonitor, showMonitor, whenMonitorClosed, whenPlanActs } from "./monitor.js?v=1.22.1";
-import "./awake.js?v=1.22.1";
-import { checkUpdate } from "./update.js?v=1.22.1";
+import { $, VERSION, ask as askBox, current, getToken, goHome, icon, isAsking, request, send, setToken, startAt, temp, whenLoggedOut } from "./core.js?v=1.22.2";
+import { AWAY, OFF, ONDOL, ROOM, clock, getAlert, getCard, getHeat, getLastRun, getNows, getOperation, getRemaining, getTotals, isReadDue, leftText, lengthText, shortTime, toKorea, weatherLook } from "./logic.js?v=1.22.2";
+import { logRow, openData, openLog } from "./records.js?v=1.22.2";
+import { hasChart, showTemps } from "./temps.js?v=1.22.2";
+import { openSchedule, whenScheduleClosed } from "./schedule.js?v=1.22.2";
+import { ITEMS, openSettings, setLimits, whenSettingsClosed } from "./settings.js?v=1.22.2";
+import { openBills } from "./bills.js?v=1.22.2";
+import { adopt, planCard, plansOf } from "./ai.js?v=1.22.2";
+import { addPoint, openMonitor, showMonitor, whenMonitorClosed, whenPlanActs } from "./monitor.js?v=1.22.2";
+import "./awake.js?v=1.22.2";
+import { checkUpdate } from "./update.js?v=1.22.2";
 
 
 const MODE_NAMES = { [OFF]: "꺼짐", [ROOM]: "실내난방", [ONDOL]: "온돌", [AWAY]: "외출", "0105": "목욕", "0107": "24시간 예약", "0108": "반복 예약", "0114": "온수전용" };
@@ -437,8 +437,10 @@ function showSchedule() {
   $("alert").hidden = !failing;
   if (failing) [$("alertTitle").textContent, $("alertReason").textContent] = [alert.title, alert.reason];
   $("scheduleBadge").hidden = !on && !failing;
-  $("scheduleBadge").textContent = failing ? "연속 전송 실패" : !out ? card.badge : kind === "manual" ? "직접 조작" : "쉬는 중";
-  $("scheduleBadge").className = "badge" + (failing ? " failing" : running && !out ? " running" : "");
+  const isRun = running && !out && !failing, fire = $("scheduleBadge").querySelector(".flame"); // 가동 중에는 불꽃. 다시 그려도 움직임이 끊기지 않게 그대로 둡니다.
+  if (isRun !== !!fire) fire ? fire.remove() : $("scheduleBadge").prepend($("flame").content.firstElementChild.cloneNode(true));
+  $("scheduleBadge").lastElementChild.textContent = failing ? "연속 전송 실패" : !out ? card.badge : kind === "manual" ? "직접 조작" : "쉬는 중";
+  $("scheduleBadge").className = "badge" + (failing ? " failing" : isRun ? " running" : "");
   $("note").hidden = !out || !note || failing;
   $("note").textContent = note;
   $("note").className = `note ${kind}`;
